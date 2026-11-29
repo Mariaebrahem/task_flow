@@ -14,6 +14,7 @@ using TaskFlow.Services.Tasks.Comments;
 using TaskFlow.Services.Tasks.Subtasks;
 using TaskFlow.Services.Tasks.Labels;
 using TaskFlow.Services.Tasks.Duplication;
+using TaskFlow.Services.Tasks.Search;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 
@@ -55,6 +56,7 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<ISubtaskService, SubtaskService>();
             builder.Services.AddScoped<ILabelService, LabelService>();
             builder.Services.AddScoped<ITaskDuplicationService, TaskDuplicationService>();
+            builder.Services.AddScoped<ITaskSearchService, TaskSearchService>();
             // Database Configuration
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(
