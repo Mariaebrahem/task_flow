@@ -28,6 +28,10 @@
                         Edit Task
                     </a>
                 }
+                <form asp-controller="TaskDuplicate" asp-action="Duplicate" method="post">
+                    <input type="hidden" name="taskId" value="@Model.Id" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Duplicate</button>
+                </form>
 
                 <a asp-action="Index"
                    asp-route-boardColumnId="@Model.BoardColumnId"
