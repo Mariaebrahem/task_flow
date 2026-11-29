@@ -38,6 +38,11 @@
                    class="btn btn-outline-secondary btn-sm">
                     Back to Tasks
                 </a>
+                <a asp-controller="TaskList" asp-action="Index"
+                   asp-route-projectId="@Model.ProjectId"
+                   class="btn btn-outline-secondary btn-sm">
+                    List view
+                </a>
             </div>
         </div>
 
