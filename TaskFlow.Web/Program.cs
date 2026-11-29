@@ -15,6 +15,7 @@ using TaskFlow.Services.Tasks.Subtasks;
 using TaskFlow.Services.Tasks.Labels;
 using TaskFlow.Services.Tasks.Duplication;
 using TaskFlow.Services.Tasks.Search;
+using TaskFlow.Services.Tasks.TimeTracking;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 
@@ -57,6 +58,8 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<ILabelService, LabelService>();
             builder.Services.AddScoped<ITaskDuplicationService, TaskDuplicationService>();
             builder.Services.AddScoped<ITaskSearchService, TaskSearchService>();
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddScoped<ITimeTrackingService, TimeTrackingService>();
             // Database Configuration
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(
