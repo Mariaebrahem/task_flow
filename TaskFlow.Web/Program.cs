@@ -13,6 +13,7 @@ using TaskFlow.Services.Tasks.Checklists;
 using TaskFlow.Services.Tasks.Comments;
 using TaskFlow.Services.Tasks.Subtasks;
 using TaskFlow.Services.Tasks.Labels;
+using TaskFlow.Services.Tasks.Duplication;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 
@@ -53,6 +54,7 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<IChecklistService, ChecklistService>();
             builder.Services.AddScoped<ISubtaskService, SubtaskService>();
             builder.Services.AddScoped<ILabelService, LabelService>();
+            builder.Services.AddScoped<ITaskDuplicationService, TaskDuplicationService>();
             // Database Configuration
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(
