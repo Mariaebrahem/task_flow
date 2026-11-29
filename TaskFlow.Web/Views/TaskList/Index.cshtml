@@ -1,0 +1,216 @@
+@using TaskFlow.Data.Enums
+@using TaskFlow.Services.Tasks.Search
+@model TaskSearchResult
+
+@{
+    ViewData["Title"] = "Tasks - " + Model.ProjectName;
+    var f = (TaskSearchFilter)ViewBag.Filter;
+
+    bool hasFilters =
+        !string.IsNullOrWhiteSpace(f.Text) || f.Assignee != AssigneeMode.Any ||
+        f.Priority.HasValue || f.LabelId.HasValue || f.ColumnId.HasValue ||
+        f.Due != DueFilter.Any || f.State != StateFilter.Open;
+}
+
+<div class="container-fluid py-4">
+
+    @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, current = "Task list" })
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="fw-bold mb-0">Tasks <small class="text-muted">@Model.ProjectName</small></h2>
+        <span class="badge bg-secondary">@Model.TotalCount task(s)</span>
+    </div>
+
+    <form method="get" asp-controller="TaskList" asp-action="Index" class="card card-body shadow-sm mb-4">
+        <input type="hidden" name="projectId" value="@Model.ProjectId" />
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                <label class="form-label" for="f-text">Search</label>
+                <input id="f-text" name="text" class="form-control" maxlength="200"
+                       value="@f.Text" placeholder="Title or description" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label" for="f-state">State</label>
+                <select id="f-state" name="state" class="form-select">
+                    <option value="Open" selected="@(f.State == StateFilter.Open)">Open</option>
+                    <option value="Done" selected="@(f.State == StateFilter.Done)">Done</option>
+                    <option value="All" selected="@(f.State == StateFilter.All)">All</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label" for="f-priority">Priority</label>
+                <select id="f-priority" name="priority" class="form-select">
+                    <option value="">Any</option>
+                    @foreach (var p in Enum.GetValues<TaskPriority>())
+                    {
+                        <option value="@p" selected="@(f.Priority == p)">@p</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label" for="f-due">Due</label>
+                <select id="f-due" name="due" class="form-select">
+                    <option value="Any" selected="@(f.Due == DueFilter.Any)">Any</option>
+                    <option value="Overdue" selected="@(f.Due == DueFilter.Overdue)">Overdue</option>
+                    <option value="Today" selected="@(f.Due == DueFilter.Today)">Today</option>
+                    <option value="ThisWeek" selected="@(f.Due == DueFilter.ThisWeek)">This week</option>
+                    <option value="NoDate" selected="@(f.Due == DueFilter.NoDate)">No date</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label" for="f-assignee">Assignee</label>
+                <select id="f-assignee" name="assignee" class="form-select">
+                    <option value="Any" selected="@(f.Assignee == AssigneeMode.Any)">Anyone</option>
+                    <option value="Me" selected="@(f.Assignee == AssigneeMode.Me)">Me</option>
+                    <option value="Unassigned" selected="@(f.Assignee == AssigneeMode.Unassigned)">Unassigned</option>
+                    <option value="Person" selected="@(f.Assignee == AssigneeMode.Person)">A person...</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label" for="f-person">Person (when "A person")</label>
+                <select id="f-person" name="assigneeUserId" class="form-select">
+                    <option value="">-</option>
+                    @foreach (var p in Model.People)
+                    {
+                        <option value="@p.Value" selected="@(f.AssigneeUserId == p.Value)">@p.Text</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label" for="f-label">Label</label>
+                <select id="f-label" name="labelId" class="form-select">
+                    <option value="">Any</option>
+                    @foreach (var l in Model.Labels)
+                    {
+                        <option value="@l.Value" selected="@(f.LabelId.ToString() == l.Value)">@l.Text</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label" for="f-column">Board / column</label>
+                <select id="f-column" name="columnId" class="form-select">
+                    <option value="">Any</option>
+                    @foreach (var c in Model.Columns)
+                    {
+                        <option value="@c.Value" selected="@(f.ColumnId.ToString() == c.Value)">@c.Text</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label" for="f-sort">Sort by</label>
+                <select id="f-sort" name="sort" class="form-select">
+                    <option value="Manual" selected="@(f.Sort == TaskSort.Manual)">Board order</option>
+                    <option value="DueDate" selected="@(f.Sort == TaskSort.DueDate)">Due date</option>
+                    <option value="Priority" selected="@(f.Sort == TaskSort.Priority)">Priority</option>
+                    <option value="Created" selected="@(f.Sort == TaskSort.Created)">Created</option>
+                    <option value="Title" selected="@(f.Sort == TaskSort.Title)">Title</option>
+                </select>
+            </div>
+
+            <div class="col-md-1 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="f-desc" name="desc" value="true"
+                           checked="@f.Descending" />
+                    <label class="form-check-label" for="f-desc">Desc</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-3 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Apply</button>
+            @if (hasFilters || f.Sort != TaskSort.Manual)
+            {
+                <a class="btn btn-outline-secondary" asp-action="Index"
+                   asp-route-projectId="@Model.ProjectId">Clear</a>
+            }
+        </div>
+    </form>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="card">
+            <div class="card-body text-center text-muted py-5">
+                <i class="bi bi-inbox display-5"></i>
+                <p class="mt-2 mb-0">No tasks match these filters.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Board / column</th>
+                        <th>Assignees</th>
+                        <th>Priority</th>
+                        <th>Due</th>
+                        <th>Labels</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-controller="Task" asp-action="Details" asp-route-id="@r.Id">@r.Title</a>
+                                @if (r.IsCompleted)
+                                {
+                                    <span class="badge bg-success ms-1">Done</span>
+                                }
+                            </td>
+                            <td>@r.BoardName / @r.ColumnName</td>
+                            <td>@(r.Assignees.Count == 0 ? "-" : string.Join(", ", r.Assignees))</td>
+                            <td><span class="badge bg-secondary">@r.Priority</span></td>
+                            <td>@(r.DueDate?.ToShortDateString() ?? "-")</td>
+                            <td>
+                                @foreach (var (name, color) in r.Labels)
+                                {
+                                    <span class="badge me-1"
+                                          style="background-color:@color;color:@TaskFlow.Services.Tasks.Labels.LabelColors.ReadableTextOn(color)">@name</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Task pages">
+                <ul class="pagination">
+                    @for (var i = 1; i <= Model.TotalPages; i++)
+                    {
+                        <li class="page-item @(i == Model.Page ? "active" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-projectId="@Model.ProjectId"
+                               asp-route-text="@f.Text"
+                               asp-route-assignee="@f.Assignee"
+                               asp-route-assigneeUserId="@f.AssigneeUserId"
+                               asp-route-priority="@f.Priority"
+                               asp-route-labelId="@f.LabelId"
+                               asp-route-due="@f.Due"
+                               asp-route-state="@f.State"
+                               asp-route-columnId="@f.ColumnId"
+                               asp-route-sort="@f.Sort"
+                               asp-route-desc="@f.Descending"
+                               asp-route-page="@i">@i</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    }
+</div>
