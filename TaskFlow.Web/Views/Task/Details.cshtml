@@ -2,6 +2,7 @@
 @using TaskFlow.Services.Tasks.Checklists
 @using TaskFlow.Services.Tasks.Subtasks
 @using TaskFlow.Services.Tasks.Labels
+@using TaskFlow.Services.Tasks.TimeTracking
 
 @model TaskFlow.Services.Tasks.Models.TaskDetails
 @using TaskFlow.Services.Tasks.Assignments.Models
@@ -360,6 +361,193 @@
             </div>
         </div>
     }
+
+    @{
+        var time = ViewBag.Time as TaskTimeDetails;
+        string Fmt(int m) => m >= 60 ? $"{m / 60}h {m % 60}m" : $"{m}m";
+    }
+
+    @if (time != null)
+    {
+        <div class="card shadow-sm mt-4" id="time">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Time</h5>
+                <span class="badge bg-secondary">Logged: @Fmt(time.LoggedMinutes)</span>
+            </div>
+
+            <div class="card-body">
+
+                @if (time.EstimatedMinutes.HasValue && time.Percent.HasValue)
+                {
+                    <div class="mb-1 small text-muted">
+                        Estimate: @Fmt(time.EstimatedMinutes.Value) ·
+                        @(time.OverEstimate ? "over by " + Fmt(time.LoggedMinutes - time.EstimatedMinutes.Value)
+                                            : "remaining " + Fmt(time.RemainingMinutes ?? 0))
+                    </div>
+                    <div class="progress mb-3" role="progressbar" aria-label="Time against estimate"
+                         aria-valuenow="@time.Percent" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar @(time.OverEstimate ? "bg-danger" : "")"
+                             style="width: @(time.Percent)%">
+                            @time.Percent%
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted small">No estimate set for this task.</p>
+                }
+
+                @if (time.CanTrack)
+                {
+                    <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
+                        @if (time.MyTimerIsOnThisTask && time.MyTimer != null)
+                        {
+                            <span class="badge bg-info text-dark">
+                                @(time.MyTimer.IsRunning ? "Running" : "Paused") ·
+                                <span id="timer-elapsed" data-seconds="@time.MyTimer.ElapsedSeconds"
+                                      data-running="@time.MyTimer.IsRunning.ToString().ToLower()">@time.MyTimer.ElapsedSeconds s</span>
+                            </span>
+
+                            @if (time.MyTimer.IsRunning)
+                            {
+                                <form asp-controller="TaskTime" asp-action="Pause" method="post">
+                                    <input type="hidden" name="taskId" value="@Model.Id" />
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Pause</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-controller="TaskTime" asp-action="Resume" method="post">
+                                    <input type="hidden" name="taskId" value="@Model.Id" />
+                                    <button class="btn btn-sm btn-outline-primary" type="submit">Resume</button>
+                                </form>
+                            }
+
+                            <form asp-controller="TaskTime" asp-action="Stop" method="post">
+                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                <button class="btn btn-sm btn-danger" type="submit">Stop</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-controller="TaskTime" asp-action="Start" method="post">
+                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                <button class="btn btn-sm btn-success" type="submit">Start timer</button>
+                            </form>
+                            @if (time.MyTimer != null)
+                            {
+                                <small class="text-muted">
+                                    You have a timer on "@time.MyTimer.TaskTitle". Starting here will stop and save it.
+                                </small>
+                            }
+                        }
+                    </div>
+                }
+
+                @if (time.Entries.Count == 0)
+                {
+                    <p class="text-muted">No time logged yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr><th>Person</th><th>Date</th><th>Duration</th><th>Description</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var e in time.Entries)
+                                {
+                                    <tr>
+                                        <td>@e.UserName</td>
+                                        <td>@e.StartTime.ToString("yyyy-MM-dd")</td>
+                                        <td>@Fmt(e.DurationMinutes)</td>
+                                        <td>@e.Description</td>
+                                        <td class="text-end">
+                                            @if (e.CanEdit)
+                                            {
+                                                <button class="btn btn-sm btn-outline-primary" type="button"
+                                                        data-bs-toggle="collapse"
+                                                        data-bs-target="#time-edit-@e.Id">
+                                                    Edit
+                                                </button>
+                                            }
+                                            @if (e.CanDelete)
+                                            {
+                                                <form asp-controller="TaskTime" asp-action="DeleteEntry" method="post"
+                                                      class="d-inline"
+                                                      onsubmit="return confirm('Delete this time entry?');">
+                                                    <input type="hidden" name="taskId" value="@Model.Id" />
+                                                    <input type="hidden" name="entryId" value="@e.Id" />
+                                                    <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                    @if (e.CanEdit)
+                                    {
+                                        <tr class="collapse" id="time-edit-@e.Id">
+                                            <td colspan="5">
+                                                <form asp-controller="TaskTime" asp-action="EditEntry" method="post"
+                                                      class="row g-2">
+                                                    <input type="hidden" name="taskId" value="@Model.Id" />
+                                                    <input type="hidden" name="entryId" value="@e.Id" />
+                                                    <div class="col-md-3">
+                                                        <label class="visually-hidden" for="te-d-@e.Id">Date</label>
+                                                        <input id="te-d-@e.Id" name="date" type="date" class="form-control form-control-sm"
+                                                               required value="@e.StartTime.ToString("yyyy-MM-dd")" />
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <label class="visually-hidden" for="te-m-@e.Id">Minutes</label>
+                                                        <input id="te-m-@e.Id" name="durationMinutes" type="number" min="1" max="1440"
+                                                               class="form-control form-control-sm" required value="@e.DurationMinutes" />
+                                                    </div>
+                                                    <div class="col-md-5">
+                                                        <label class="visually-hidden" for="te-x-@e.Id">Description</label>
+                                                        <input id="te-x-@e.Id" name="description" class="form-control form-control-sm"
+                                                               maxlength="1000" value="@e.Description" />
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <button class="btn btn-sm btn-primary w-100" type="submit">Save</button>
+                                                    </div>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (time.CanTrack)
+                {
+                    <hr />
+                    <form asp-controller="TaskTime" asp-action="AddEntry" method="post" class="row g-2">
+                        <input type="hidden" name="taskId" value="@Model.Id" />
+                        <div class="col-md-3">
+                            <label class="visually-hidden" for="newTimeDate">Date</label>
+                            <input id="newTimeDate" name="date" type="date" class="form-control" required
+                                   value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="visually-hidden" for="newTimeMin">Minutes</label>
+                            <input id="newTimeMin" name="durationMinutes" type="number" min="1" max="1440"
+                                   class="form-control" required placeholder="Minutes" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="visually-hidden" for="newTimeDesc">Description</label>
+                            <input id="newTimeDesc" name="description" class="form-control"
+                                   maxlength="1000" placeholder="Description (optional)" />
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-primary w-100" type="submit">Add time</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    }
     @{
         var checklist = ViewBag.Checklist as ChecklistDetails;
     }
@@ -479,6 +667,8 @@
                     </form>
                 }
             </div>
+
+
         </div>
     }
 
@@ -709,4 +899,19 @@
         </div>
     }
 </div>
+@section Scripts {
+    <script>
+        (function () {
+            var el = document.getElementById('timer-elapsed');
+            if (!el || el.dataset.running !== 'true') return;
+            var s = parseInt(el.dataset.seconds, 10) || 0;
+            setInterval(function () {
+                s++;
+                var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+                el.textContent = (h ? h + 'h ' : '') + m + 'm ' + sec + 's';
+            }, 1000);
+        })();
+    </script>
+}
+
 
