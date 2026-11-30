@@ -60,6 +60,7 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<ITaskSearchService, TaskSearchService>();
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddScoped<ITimeTrackingService, TimeTrackingService>();
+            builder.Services.AddScoped<ISavedFilterService, SavedFilterService>();
             // Database Configuration
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(
