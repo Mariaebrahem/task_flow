@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Teams.Models;
 using TaskFlow.Services.Workspaces.Models;
 
@@ -161,6 +162,15 @@ public sealed class TeamService : ITeamService
         _dbContext.Teams.Add(team);
         _dbContext.TeamMembers.Add(membership);
 
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspaceId,
+            projectId: null,
+            entityType: ActivityEntityTypes.Team,
+            entityId: team.Id,
+            actionType: ActivityActionType.Created,
+            description: $"Team \"{trimmedName}\" was created.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -252,6 +262,15 @@ public sealed class TeamService : ITeamService
         team.Description = normalizedDescription;
         team.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: team.WorkspaceId,
+            projectId: null,
+            entityType: ActivityEntityTypes.Team,
+            entityId: team.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Team \"{trimmedName}\" was updated.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -303,6 +322,15 @@ public sealed class TeamService : ITeamService
         team.IsArchived = true;
         team.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: team.WorkspaceId,
+            projectId: null,
+            entityType: ActivityEntityTypes.Team,
+            entityId: team.Id,
+            actionType: ActivityActionType.Archived,
+            description: $"Team \"{team.Name}\" was archived.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -353,6 +381,15 @@ public sealed class TeamService : ITeamService
 
         team.IsArchived = false;
         team.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: team.WorkspaceId,
+            projectId: null,
+            entityType: ActivityEntityTypes.Team,
+            entityId: team.Id,
+            actionType: ActivityActionType.Restored,
+            description: $"Team \"{team.Name}\" was restored.");
 
         try
         {
