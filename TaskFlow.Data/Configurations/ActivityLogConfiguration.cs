@@ -23,12 +23,17 @@ public class ActivityLogConfiguration : IEntityTypeConfiguration<ActivityLog>
             .WithMany()
             .HasForeignKey(a => a.WorkspaceId)
             .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(a => a.Project)
+            .WithMany()
+            .HasForeignKey(a => a.ProjectId)
+            .OnDelete(DeleteBehavior.SetNull);
         builder.HasOne(a => a.User)
             .WithMany(user => user.ActivityLogs)
             .HasForeignKey(a => a.UserId)
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(a => new { a.WorkspaceId, a.CreatedAt });
+        builder.HasIndex(a => new { a.ProjectId, a.CreatedAt });
         builder.HasIndex(a => a.UserId);
         builder.HasIndex(a => new { a.EntityType, a.EntityId });
         builder.HasIndex(a => a.CreatedAt);
