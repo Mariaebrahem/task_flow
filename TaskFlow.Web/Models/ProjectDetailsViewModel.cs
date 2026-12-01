@@ -24,6 +24,14 @@ public sealed class ProjectDetailsViewModel
 
     public ProjectRole? CurrentUserRole { get; init; }
 
+
+    public DateTime? StartDate { get; init; }
+
+    public DateTime? EndDate { get; init; }
+
+    // Edit, change status and archive (Workspace Owner/Admin or Manager).
+    public bool CanManageProject { get; init; }
+
     public bool CanManageMembers { get; init; }
 
     public bool CanOpenTeam { get; init; }

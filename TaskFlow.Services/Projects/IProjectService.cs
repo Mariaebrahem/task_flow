@@ -49,5 +49,41 @@ public interface IProjectService
     Guid projectId,
     string userId);
 
+
+    // True for a Workspace Owner/Admin or an active Project Manager of an
+    // unarchived project (ProjectAccess.ManageableBy).
+    Task<bool> CanManageProjectAsync(
+        Guid projectId,
+        string userId);
+
+    // Name, description and dates. Dates are optional; when both are given
+    // the end date cannot be before the start date.
+    Task<ProjectMemberOperationResult> UpdateProjectAsync(
+        Guid projectId,
+        string actorUserId,
+        string name,
+        string? description,
+        DateTime? startDate,
+        DateTime? endDate);
+
+    Task<ProjectMemberOperationResult> UpdateProjectStatusAsync(
+        Guid projectId,
+        string actorUserId,
+        ProjectStatus status);
+
+    // Archiving never deletes anything: boards, tasks and members stay as
+    // they are and simply stop appearing in normal lists.
+    Task<ProjectMemberOperationResult> ArchiveProjectAsync(
+        Guid projectId,
+        string actorUserId);
+
+    Task<ProjectMemberOperationResult> UnarchiveProjectAsync(
+        Guid projectId,
+        string actorUserId);
+
+    // Archived projects of one team that the user may restore.
+    Task<IReadOnlyList<ArchivedProjectItem>> GetArchivedProjectsAsync(
+        Guid teamId,
+        string userId);
 }
 
