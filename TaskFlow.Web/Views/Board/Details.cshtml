@@ -2,6 +2,11 @@
 
 @{
     ViewData["Title"] = Model.Name;
+
+    // Anyone who may add tasks may also move them (the server checks again).
+    var canMoveTasks = Model.ColumnsOpenToNewTasks.Count > 0;
+
+    var orderedColumns = Model.Columns.OrderBy(c => c.Position).ToList();
 }
 
 <div class="container-fluid py-4">
@@ -26,7 +31,7 @@
             </p>
         </div>
 
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <a asp-controller="Board"
                asp-action="Index"
                asp-route-projectId="@Model.ProjectId"
@@ -34,6 +39,32 @@
                class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i> All Boards
             </a>
+
+            @if (Model.CanManage)
+            {
+                <a asp-controller="Board"
+                   asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary">
+                    <i class="bi bi-pencil"></i> Edit
+                </a>
+
+                @if (!Model.IsDefault)
+                {
+                    <form asp-controller="Board"
+                          asp-action="Archive"
+                          asp-route-id="@Model.Id"
+                          asp-route-projectId="@Model.ProjectId"
+                          asp-route-teamId="@Model.TeamId"
+                          method="post"
+                          class="d-inline"
+                          onsubmit="return confirm('Archive this board? It will be hidden, but its columns and tasks are kept and you can restore it later.');">
+                        <button type="submit" class="btn btn-outline-danger">
+                            <i class="bi bi-archive"></i> Archive
+                        </button>
+                    </form>
+                }
+            }
         </div>
 
     </div>
@@ -56,6 +87,10 @@
                     data-bs-dismiss="alert"></button>
         </div>
     }
+
+    <!-- Drag and drop messages (filled by kanban.js) -->
+    <div id="kanban-message" class="alert alert-danger d-none" role="alert"></div>
+    @Html.AntiForgeryToken()
 
     <!-- Add Column -->
     @if (Model.CanManage)
@@ -113,9 +148,12 @@
     }
 
     <!-- Kanban Columns -->
-    <div class="row g-3">
+    <div class="row g-3"
+         id="kanban-board"
+         data-can-move="@(canMoveTasks ? "true" : "false")"
+         data-move-url="@Url.Action("MoveTask", "Board")">
 
-        @if (Model.Columns.Count == 0)
+        @if (orderedColumns.Count == 0)
         {
             <div class="col-12">
                 <div class="alert alert-info">
@@ -125,8 +163,16 @@
         }
         else
         {
-            @foreach (var column in Model.Columns.OrderBy(c => c.Position))
+            @for (var columnIndex = 0; columnIndex < orderedColumns.Count; columnIndex++)
             {
+                var column = orderedColumns[columnIndex];
+
+                var columnTasks = Model.TasksByColumn.TryGetValue(
+                    column.Id,
+                    out var tasks)
+                    ? tasks
+                    : Array.Empty<TaskFlow.Services.Tasks.Models.TaskListItem>();
+
                 <div class="col-12 col-md-6 col-xl-4">
 
                     <div class="card border-0 shadow-sm h-100">
@@ -171,117 +217,162 @@
 
                         </div>
 
-                     <!-- Tasks Area -->
-<div class="card-body bg-light">
+                        <!-- Tasks Area -->
+                        <div class="card-body bg-light">
 
-    @{
-        var columnTasks = Model.TasksByColumn.TryGetValue(
-            column.Id,
-            out var tasks)
-            ? tasks
-            : Array.Empty<TaskFlow.Services.Tasks.Models.TaskListItem>();
-    }
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span class="text-muted small kanban-count">
+                                    @columnTasks.Count task(s)@(column.WipLimit.HasValue ? $" / WIP limit {column.WipLimit}" : "")
+                                </span>
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <span class="text-muted small">
-            @columnTasks.Count task(s)
-        </span>
-
-        @if (Model.CanAddTask(column.Id))
-        {
-            <a asp-controller="Task"
-               asp-action="Create"
-               asp-route-boardColumnId="@column.Id"
-               class="btn btn-sm btn-primary">
-                <i class="bi bi-plus-lg"></i> Add Task
-            </a>
-        }
-    </div>
-
-    @if (columnTasks.Count == 0)
-    {
-        <div class="text-center py-4">
-            <i class="bi bi-inbox display-5 text-muted"></i>
-            <p class="text-muted mt-2 mb-0">
-                No tasks in this column yet.
-            </p>
-        </div>
-    }
-    else
-    {
-        <div class="d-flex flex-column gap-3">
-            @foreach (var task in columnTasks.OrderBy(t => t.Position))
-            {
-                <div class="card border shadow-sm">
-                    <div class="card-body">
-
-                        <div class="d-flex justify-content-between align-items-start">
-                            <h6 class="fw-semibold mb-2">
-                                <a asp-controller="Task"
-                                   asp-action="Details"
-                                   asp-route-id="@task.Id"
-                                   class="text-decoration-none text-dark">
-                                    @task.Title
-                                </a>
-                            </h6>
-
-                            @if (task.IsCompleted)
-                            {
-                                <span class="badge bg-success">Completed</span>
-                            }
-                        </div>
-
-                        <div class="mb-2">
-                            <span class="badge bg-secondary">
-                                @task.Priority
-                            </span>
-                        </div>
-
-                        @if (task.DueDate.HasValue)
-                        {
-                            <small class="text-muted">
-                                <i class="bi bi-calendar-event"></i>
-                                Due: @task.DueDate.Value.ToShortDateString()
-                            </small>
-                        }
-
-                        @if (task.CanEdit)
-                        {
-                            <div class="d-flex gap-2 mt-3">
-                                <a asp-controller="Task"
-                                   asp-action="Edit"
-                                   asp-route-id="@task.Id"
-                                   class="btn btn-sm btn-outline-primary">
-                                    Edit
-                                </a>
-
-                                <form asp-controller="Task"
-                                      asp-action="Archive"
-                                      asp-route-id="@task.Id"
-                                      method="post">
-                                    @Html.AntiForgeryToken()
-
-                                    <button type="submit"
-                                            class="btn btn-sm btn-outline-warning">
-                                        Archive
-                                    </button>
-                                </form>
+                                @if (Model.CanAddTask(column.Id))
+                                {
+                                    <a asp-controller="Task"
+                                       asp-action="Create"
+                                       asp-route-boardColumnId="@column.Id"
+                                       class="btn btn-sm btn-primary">
+                                        <i class="bi bi-plus-lg"></i> Add Task
+                                    </a>
+                                }
                             </div>
-                        }
 
-                    </div>
-                </div>
-            }
-        </div>
-    }
+                            <div class="kanban-dropzone d-flex flex-column gap-3"
+                                 data-column-id="@column.Id"
+                                 data-wip-limit="@column.WipLimit">
 
-</div>
+                                <div class="kanban-empty text-center py-4">
+                                    <i class="bi bi-inbox display-5 text-muted"></i>
+                                    <p class="text-muted mt-2 mb-0">
+                                        No tasks in this column yet.
+                                    </p>
+                                </div>
 
-                        <!-- Edit Column -->
+                                @foreach (var task in columnTasks.OrderBy(t => t.Position))
+                                {
+                                    <div class="card border shadow-sm kanban-card"
+                                         data-task-id="@task.Id">
+                                        <div class="card-body">
+
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <h6 class="fw-semibold mb-2">
+                                                    <a asp-controller="Task"
+                                                       asp-action="Details"
+                                                       asp-route-id="@task.Id"
+                                                       class="text-decoration-none text-dark">
+                                                        @task.Title
+                                                    </a>
+                                                </h6>
+
+                                                @if (task.IsCompleted)
+                                                {
+                                                    <span class="badge bg-success">Completed</span>
+                                                }
+                                            </div>
+
+                                            <div class="mb-2">
+                                                <span class="badge bg-secondary">
+                                                    @task.Priority
+                                                </span>
+                                            </div>
+
+                                            @if (task.DueDate.HasValue)
+                                            {
+                                                <small class="text-muted">
+                                                    <i class="bi bi-calendar-event"></i>
+                                                    Due: @task.DueDate.Value.ToShortDateString()
+                                                </small>
+                                            }
+
+                                            @if (task.CanEdit)
+                                            {
+                                                <div class="d-flex gap-2 mt-3">
+                                                    <a asp-controller="Task"
+                                                       asp-action="Edit"
+                                                       asp-route-id="@task.Id"
+                                                       class="btn btn-sm btn-outline-primary">
+                                                        Edit
+                                                    </a>
+
+                                                    <form asp-controller="Task"
+                                                          asp-action="Archive"
+                                                          asp-route-id="@task.Id"
+                                                          method="post">
+                                                        @Html.AntiForgeryToken()
+
+                                                        <button type="submit"
+                                                                class="btn btn-sm btn-outline-warning">
+                                                            Archive
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            }
+
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                        </div>
+
+                        <!-- Column management -->
                         @if (Model.CanManage)
                         {
                             <div class="card-footer bg-white">
 
+                                <!-- Reorder column -->
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="small text-muted">
+                                        Position @(columnIndex + 1) of @orderedColumns.Count
+                                    </span>
+
+                                    <div class="d-flex gap-1">
+                                        @if (columnIndex > 0)
+                                        {
+                                            var movedLeft = orderedColumns.Select(c => c.Id).ToList();
+                                            (movedLeft[columnIndex - 1], movedLeft[columnIndex]) = (movedLeft[columnIndex], movedLeft[columnIndex - 1]);
+
+                                            <form asp-controller="Board"
+                                                  asp-action="ReorderColumns"
+                                                  asp-route-boardId="@Model.Id"
+                                                  method="post">
+                                                @foreach (var orderedId in movedLeft)
+                                                {
+                                                    <input type="hidden" name="orderedColumnIds" value="@orderedId" />
+                                                }
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        title="Move column earlier"
+                                                        aria-label="Move column earlier">
+                                                    <i class="bi bi-arrow-left"></i>
+                                                </button>
+                                            </form>
+                                        }
+
+                                        @if (columnIndex < orderedColumns.Count - 1)
+                                        {
+                                            var movedRight = orderedColumns.Select(c => c.Id).ToList();
+                                            (movedRight[columnIndex + 1], movedRight[columnIndex]) = (movedRight[columnIndex], movedRight[columnIndex + 1]);
+
+                                            <form asp-controller="Board"
+                                                  asp-action="ReorderColumns"
+                                                  asp-route-boardId="@Model.Id"
+                                                  method="post">
+                                                @foreach (var orderedId in movedRight)
+                                                {
+                                                    <input type="hidden" name="orderedColumnIds" value="@orderedId" />
+                                                }
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        title="Move column later"
+                                                        aria-label="Move column later">
+                                                    <i class="bi bi-arrow-right"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+
+                                <!-- Edit Column -->
                                 <details>
                                     <summary class="text-primary"
                                              style="cursor:pointer">
@@ -341,23 +432,23 @@
                                         </div>
 
                                         <!-- Completed Column -->
-                                       <div class="form-check mb-3">
+                                        <div class="form-check mb-3">
 
-    <input name="IsCompleted"
-           type="checkbox"
-           value="true"
-           class="form-check-input"
-           checked="@column.IsCompleted" />
+                                            <input name="IsCompleted"
+                                                   type="checkbox"
+                                                   value="true"
+                                                   class="form-check-input"
+                                                   checked="@column.IsCompleted" />
 
-    <input name="IsCompleted"
-           type="hidden"
-           value="false" />
+                                            <input name="IsCompleted"
+                                                   type="hidden"
+                                                   value="false" />
 
-    <label class="form-check-label">
-        Completed column
-    </label>
+                                            <label class="form-check-label">
+                                                Completed column
+                                            </label>
 
-</div>
+                                        </div>
 
                                         <button type="submit"
                                                 class="btn btn-primary btn-sm">
@@ -378,3 +469,28 @@
     </div>
 
 </div>
+
+@section Scripts {
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dragula/3.7.3/dragula.min.css" />
+
+    <style>
+        .kanban-dropzone {
+            min-height: 80px;
+        }
+
+            .kanban-dropzone:has(.kanban-card) > .kanban-empty {
+                display: none;
+            }
+
+        .kanban-card {
+            cursor: grab;
+        }
+
+        .kanban-dragging {
+            opacity: 0.6;
+        }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dragula/3.7.3/dragula.min.js"></script>
+    <script src="~/js/kanban.js" asp-append-version="true"></script>
+}
