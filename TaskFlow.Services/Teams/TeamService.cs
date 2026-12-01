@@ -3,6 +3,7 @@ using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Teams.Models;
+using TaskFlow.Services.Workspaces.Models;
 
 namespace TaskFlow.Services.Teams;
 
@@ -169,5 +170,271 @@ public sealed class TeamService : ITeamService
         {
             return TeamCreationResult.Failure("The team could not be created.");
         }
+    }
+
+    // ---------------------------------------------------------
+    // Edit, archive and restore
+    //
+    // Who may do what lives in TeamManagementRules. A user who cannot see
+    // the team at all always gets "Team not found." so its existence is
+    // never revealed.
+    // ---------------------------------------------------------
+
+    public async Task<TeamManagementAccess?> GetTeamManagementAccessAsync(
+        Guid teamId,
+        string userId)
+    {
+        var state = await GetTeamAccessStateAsync(teamId, userId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            state.IsTeamArchived ||
+            state.IsWorkspaceArchived)
+        {
+            return null;
+        }
+
+        return new TeamManagementAccess(
+            TeamManagementRules.CanEdit(state.WorkspaceMemberRole, state.TeamMemberRole),
+            TeamManagementRules.CanArchive(state.WorkspaceMemberRole));
+    }
+
+    public async Task<WorkspaceMemberOperationResult> UpdateTeamAsync(
+        Guid teamId,
+        string userId,
+        string name,
+        string? description)
+    {
+        var state = await GetTeamAccessStateAsync(teamId, userId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            state.IsTeamArchived ||
+            state.IsWorkspaceArchived)
+        {
+            return WorkspaceMemberOperationResult.Failure("Team not found.");
+        }
+
+        if (!TeamManagementRules.CanEdit(state.WorkspaceMemberRole, state.TeamMemberRole))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to edit this team.");
+        }
+
+        var trimmedName = name?.Trim() ?? string.Empty;
+        if (trimmedName.Length == 0 || trimmedName.Length > 150)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Team name must be between 1 and 150 characters.");
+        }
+
+        var normalizedDescription = string.IsNullOrWhiteSpace(description)
+            ? null
+            : description.Trim();
+        if (normalizedDescription?.Length > 1000)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Team description cannot exceed 1000 characters.");
+        }
+
+        var team = await _dbContext.Teams
+            .FirstOrDefaultAsync(item =>
+                item.Id == teamId &&
+                !item.IsArchived &&
+                !item.Workspace.IsArchived);
+
+        if (team is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Team not found.");
+        }
+
+        team.Name = trimmedName;
+        team.Description = normalizedDescription;
+        team.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The team could not be updated.");
+        }
+    }
+
+    public async Task<WorkspaceMemberOperationResult> ArchiveTeamAsync(
+        Guid teamId,
+        string userId)
+    {
+        var state = await GetTeamAccessStateAsync(teamId, userId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            state.IsWorkspaceArchived)
+        {
+            return WorkspaceMemberOperationResult.Failure("Team not found.");
+        }
+
+        if (!TeamManagementRules.CanArchive(state.WorkspaceMemberRole))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to archive this team.");
+        }
+
+        if (state.IsTeamArchived)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This team is already archived.");
+        }
+
+        var team = await _dbContext.Teams
+            .FirstOrDefaultAsync(item =>
+                item.Id == teamId && !item.IsArchived);
+
+        if (team is null)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This team is already archived.");
+        }
+
+        team.IsArchived = true;
+        team.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The team could not be archived.");
+        }
+    }
+
+    public async Task<WorkspaceMemberOperationResult> UnarchiveTeamAsync(
+        Guid teamId,
+        string userId)
+    {
+        var state = await GetTeamAccessStateAsync(teamId, userId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            state.IsWorkspaceArchived)
+        {
+            return WorkspaceMemberOperationResult.Failure("Team not found.");
+        }
+
+        if (!TeamManagementRules.CanUnarchive(state.WorkspaceMemberRole))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to restore this team.");
+        }
+
+        if (!state.IsTeamArchived)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This team is not archived.");
+        }
+
+        var team = await _dbContext.Teams
+            .FirstOrDefaultAsync(item =>
+                item.Id == teamId && item.IsArchived);
+
+        if (team is null)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This team is not archived.");
+        }
+
+        team.IsArchived = false;
+        team.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The team could not be restored.");
+        }
+    }
+
+    public async Task<IReadOnlyList<ArchivedTeamItem>> GetArchivedTeamsAsync(
+        Guid workspaceId,
+        string userId)
+    {
+        if (workspaceId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<ArchivedTeamItem>();
+        }
+
+        return await _dbContext.Teams
+            .AsNoTracking()
+            .Where(team =>
+                team.WorkspaceId == workspaceId &&
+                team.IsArchived &&
+                !team.Workspace.IsArchived &&
+                team.Workspace.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    (member.Role == WorkspaceRole.Owner ||
+                     member.Role == WorkspaceRole.Admin)))
+            .OrderBy(team => team.Name)
+            .Select(team => new ArchivedTeamItem(
+                team.Id,
+                team.WorkspaceId,
+                team.Name,
+                team.Description,
+                team.UpdatedAt))
+            .ToListAsync();
+    }
+
+    // The user's roles around one team, including archived teams (restoring
+    // needs to see them). Null when the team does not exist.
+    private async Task<TeamAccessState?> GetTeamAccessStateAsync(
+        Guid teamId,
+        string userId)
+    {
+        if (teamId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        return await _dbContext.Teams
+            .AsNoTracking()
+            .Where(team => team.Id == teamId)
+            .Select(team => new TeamAccessState(
+                team.Workspace.Members
+                    .Where(member => member.UserId == userId && member.IsActive)
+                    .Select(member => (WorkspaceRole?)member.Role)
+                    .FirstOrDefault(),
+                team.Members
+                    .Where(member => member.UserId == userId && member.IsActive)
+                    .Select(member => (TeamRole?)member.Role)
+                    .FirstOrDefault(),
+                team.IsArchived,
+                team.Workspace.IsArchived))
+            .SingleOrDefaultAsync();
+    }
+
+    // A user can see a team when they are a Workspace Owner/Admin or an
+    // active member of the team (same rule GetTeamAsync uses).
+    private sealed record TeamAccessState(
+        WorkspaceRole? WorkspaceMemberRole,
+        TeamRole? TeamMemberRole,
+        bool IsTeamArchived,
+        bool IsWorkspaceArchived)
+    {
+        public bool IsVisible =>
+            WorkspaceMemberRole is WorkspaceRole.Owner or WorkspaceRole.Admin ||
+            TeamMemberRole is not null;
     }
 }
