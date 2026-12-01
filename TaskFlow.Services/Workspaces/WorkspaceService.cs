@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Workspaces.Models;
 
 namespace TaskFlow.Services.Workspaces;
@@ -110,6 +111,17 @@ public sealed class WorkspaceService : IWorkspaceService
 
         _dbContext.Workspaces.Add(workspace);
         _dbContext.WorkspaceMembers.Add(membership);
+
+        // Written together with the workspace itself, in the same
+        // transaction: LogActivity only adds the row to the context.
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspace.Id,
+            projectId: null,
+            entityType: ActivityEntityTypes.Workspace,
+            entityId: workspace.Id,
+            actionType: ActivityActionType.Created,
+            description: $"Workspace \"{trimmedName}\" was created.");
 
         try
         {
@@ -461,6 +473,15 @@ public sealed class WorkspaceService : IWorkspaceService
         workspace.Description = normalizedDescription;
         workspace.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: workspace.Id,
+            projectId: null,
+            entityType: ActivityEntityTypes.Workspace,
+            entityId: workspace.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Workspace \"{trimmedName}\" was updated.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -512,6 +533,15 @@ public sealed class WorkspaceService : IWorkspaceService
         workspace.IsArchived = true;
         workspace.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: workspace.Id,
+            projectId: null,
+            entityType: ActivityEntityTypes.Workspace,
+            entityId: workspace.Id,
+            actionType: ActivityActionType.Archived,
+            description: $"Workspace \"{workspace.Name}\" was archived.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -561,6 +591,15 @@ public sealed class WorkspaceService : IWorkspaceService
 
         workspace.IsArchived = false;
         workspace.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: workspace.Id,
+            projectId: null,
+            entityType: ActivityEntityTypes.Workspace,
+            entityId: workspace.Id,
+            actionType: ActivityActionType.Restored,
+            description: $"Workspace \"{workspace.Name}\" was restored.");
 
         try
         {

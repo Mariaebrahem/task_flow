@@ -11,6 +11,7 @@ using TaskFlow.Services.Tasks;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 using TaskFlow.Services.Tasks.Assignments;
+using TaskFlow.Services.Activity;
 
 namespace TaskFlow.Web
 {
@@ -38,6 +39,10 @@ namespace TaskFlow.Web
 
             builder.Services.AddSingleton<IWebhookSecretProtector, DataProtectionWebhookSecretProtector>();
             builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
+            //////////////////////////
+            // Add services for Activity Log
+            builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
+            //////////////////////////
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();
            
