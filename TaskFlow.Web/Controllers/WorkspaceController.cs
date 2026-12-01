@@ -90,6 +90,8 @@ public sealed class WorkspaceController : Controller
             Description = workspace.Description,
             CurrentUserRole = workspace.Role,
             CanManageMembers = canManageMembers,
+            CanEdit = WorkspaceManagementRules.CanEdit(workspace.Role),
+            CanArchive = WorkspaceManagementRules.CanArchive(workspace.Role),
             AssignableRoles = WorkspaceMemberRules.AssignableRoles(workspace.Role),
             Members = members
         });
@@ -197,6 +199,142 @@ public sealed class WorkspaceController : Controller
         }
 
         return RedirectToAction(nameof(Details), new { id = model.WorkspaceId });
+    }
+
+    // ---------------------------------------------------------
+    // Edit, archive and restore
+    //
+    // The service enforces every permission. GET Edit also checks the role
+    // so a Member or Viewer gets the 403 page instead of an empty form.
+    // ---------------------------------------------------------
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(Guid id)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var workspace = await _workspaceService.GetWorkspaceAsync(id, userId);
+        if (workspace is null)
+        {
+            return NotFound();
+        }
+
+        if (!WorkspaceManagementRules.CanEdit(workspace.Role))
+        {
+            return Forbid();
+        }
+
+        return View(new EditWorkspaceViewModel
+        {
+            Id = workspace.Id,
+            Name = workspace.Name,
+            Description = workspace.Description
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(Guid id, EditWorkspaceViewModel model)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        // The route decides which workspace is edited, not the form.
+        model.Id = id;
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var result = await _workspaceService.UpdateWorkspaceAsync(
+            id,
+            userId,
+            model.Name,
+            model.Description);
+
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                result.Error ?? "The workspace could not be updated.");
+
+            return View(model);
+        }
+
+        TempData["Success"] = "Workspace updated successfully.";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Archive(Guid id)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var result = await _workspaceService.ArchiveWorkspaceAsync(id, userId);
+
+        if (result.Succeeded)
+        {
+            TempData["Success"] =
+                "Workspace archived. You can restore it from Archived workspaces.";
+        }
+        else
+        {
+            TempData["Error"] = result.Error ?? "Unable to archive the workspace.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Unarchive(Guid id)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var result = await _workspaceService.UnarchiveWorkspaceAsync(id, userId);
+
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error ?? "Unable to restore the workspace.";
+
+            return RedirectToAction(nameof(Archived));
+        }
+
+        TempData["Success"] = "Workspace restored successfully.";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Archived()
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var workspaces = await _workspaceService.GetArchivedWorkspacesAsync(userId);
+
+        return View(new ArchivedWorkspaceListViewModel { Workspaces = workspaces });
     }
 
     private string? GetCurrentUserId()

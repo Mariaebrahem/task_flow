@@ -405,6 +405,245 @@ public sealed class WorkspaceService : IWorkspaceService
         }
     }
 
+    // ---------------------------------------------------------
+    // Edit, archive and restore
+    //
+    // Who may do what lives in WorkspaceManagementRules. Someone who is not
+    // an active member always gets "Workspace not found." so the existence
+    // of a workspace is never revealed to outsiders.
+    // ---------------------------------------------------------
+
+    public async Task<WorkspaceMemberOperationResult> UpdateWorkspaceAsync(
+        Guid workspaceId,
+        string actorUserId,
+        string name,
+        string? description)
+    {
+        var actorRole = await GetActiveRoleAsync(workspaceId, actorUserId);
+
+        if (actorRole is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Workspace not found.");
+        }
+
+        if (!WorkspaceManagementRules.CanEdit(actorRole.Value))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to edit this workspace.");
+        }
+
+        var trimmedName = name?.Trim() ?? string.Empty;
+        if (trimmedName.Length == 0 || trimmedName.Length > 150)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Workspace name must be between 1 and 150 characters.");
+        }
+
+        var normalizedDescription = string.IsNullOrWhiteSpace(description)
+            ? null
+            : description.Trim();
+        if (normalizedDescription?.Length > 1000)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Workspace description cannot exceed 1000 characters.");
+        }
+
+        var workspace = await _dbContext.Workspaces
+            .FirstOrDefaultAsync(item =>
+                item.Id == workspaceId && !item.IsArchived);
+
+        if (workspace is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Workspace not found.");
+        }
+
+        workspace.Name = trimmedName;
+        workspace.Description = normalizedDescription;
+        workspace.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The workspace could not be updated.");
+        }
+    }
+
+    // Archiving never deletes anything: the workspace, its teams, projects
+    // and boards stay as they are and simply stop appearing in normal lists.
+    public async Task<WorkspaceMemberOperationResult> ArchiveWorkspaceAsync(
+        Guid workspaceId,
+        string actorUserId)
+    {
+        var state = await GetMembershipStateAsync(workspaceId, actorUserId);
+
+        if (state is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Workspace not found.");
+        }
+
+        if (!WorkspaceManagementRules.CanArchive(state.Value.Role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to archive this workspace.");
+        }
+
+        if (state.Value.IsArchived)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This workspace is already archived.");
+        }
+
+        var workspace = await _dbContext.Workspaces
+            .FirstOrDefaultAsync(item =>
+                item.Id == workspaceId && !item.IsArchived);
+
+        if (workspace is null)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This workspace is already archived.");
+        }
+
+        workspace.IsArchived = true;
+        workspace.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The workspace could not be archived.");
+        }
+    }
+
+    // UnarchiveWorkspaceAsync
+    public async Task<WorkspaceMemberOperationResult> UnarchiveWorkspaceAsync(
+        Guid workspaceId,
+        string actorUserId)
+    {
+        var state = await GetMembershipStateAsync(workspaceId, actorUserId);
+
+        if (state is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Workspace not found.");
+        }
+
+        if (!WorkspaceManagementRules.CanUnarchive(state.Value.Role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to restore this workspace.");
+        }
+
+        if (!state.Value.IsArchived)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This workspace is not archived.");
+        }
+
+        var workspace = await _dbContext.Workspaces
+            .FirstOrDefaultAsync(item =>
+                item.Id == workspaceId && item.IsArchived);
+
+        if (workspace is null)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "This workspace is not archived.");
+        }
+
+        workspace.IsArchived = false;
+        workspace.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The workspace could not be restored.");
+        }
+    }
+
+    public async Task<IReadOnlyList<ArchivedWorkspaceItem>> GetArchivedWorkspacesAsync(
+        string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<ArchivedWorkspaceItem>();
+        }
+
+        var rows = await _dbContext.WorkspaceMembers
+            .AsNoTracking()
+            .Where(member =>
+                member.UserId == userId &&
+                member.IsActive &&
+                member.Workspace.IsArchived &&
+                (member.Role == WorkspaceRole.Owner ||
+                 member.Role == WorkspaceRole.Admin))
+            .OrderBy(member => member.Workspace.Name)
+            .Select(member => new
+            {
+                member.WorkspaceId,
+                member.Workspace.Name,
+                member.Workspace.Description,
+                member.Role,
+                member.Workspace.UpdatedAt
+            })
+            .ToListAsync();
+
+        return rows
+            .Select(row => new ArchivedWorkspaceItem(
+                row.WorkspaceId,
+                row.Name,
+                row.Description,
+                row.Role,
+                row.UpdatedAt,
+                WorkspaceManagementRules.CanUnarchive(row.Role)))
+            .ToList();
+    }
+
+    // The user's role in a workspace and whether it is archived, or null
+    // when they are not an active member. Unlike GetActiveRoleAsync this
+    // also sees archived workspaces, which restoring needs.
+    private async Task<(WorkspaceRole Role, bool IsArchived)?> GetMembershipStateAsync(
+        Guid workspaceId,
+        string userId)
+    {
+        if (workspaceId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        var state = await _dbContext.WorkspaceMembers
+            .AsNoTracking()
+            .Where(member =>
+                member.WorkspaceId == workspaceId &&
+                member.UserId == userId &&
+                member.IsActive)
+            .Select(member => new
+            {
+                member.Role,
+                member.Workspace.IsArchived
+            })
+            .SingleOrDefaultAsync();
+
+        return state is null
+            ? null
+            : (state.Role, state.IsArchived);
+    }
+
     // The user's role in an unarchived workspace, or null when they are not
     // an active member of it.
     private async Task<WorkspaceRole?> GetActiveRoleAsync(

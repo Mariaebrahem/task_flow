@@ -8,8 +8,29 @@
         <h1 class="h2 mb-1">My Workspaces</h1>
         <p class="text-muted mb-0">Workspaces where you are an active member.</p>
     </div>
-    <a asp-action="Create" class="btn btn-primary">Create workspace</a>
+    <div class="d-flex gap-2">
+        <a asp-action="Archived" class="btn btn-outline-secondary">
+            <i class="bi bi-archive me-1"></i>Archived
+        </a>
+        <a asp-action="Create" class="btn btn-primary">Create workspace</a>
+    </div>
 </div>
+
+@if (TempData["Success"] is not null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["Error"] is not null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
 
 @if (Model.Workspaces.Count == 0)
 {

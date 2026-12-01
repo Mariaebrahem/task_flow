@@ -12,7 +12,26 @@
             @(string.IsNullOrWhiteSpace(Model.Description) ? "No description provided." : Model.Description)
         </p>
     </div>
-    <span class="badge text-bg-primary fs-6">@Model.CurrentUserRole</span>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge text-bg-primary fs-6">@Model.CurrentUserRole</span>
+
+        @if (Model.CanEdit)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-pencil me-1"></i>Edit
+            </a>
+        }
+
+        @if (Model.CanArchive)
+        {
+            <form asp-action="Archive" asp-route-id="@Model.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Archive this workspace? It will be hidden from all members, but nothing is deleted and you can restore it later.');">
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-archive me-1"></i>Archive
+                </button>
+            </form>
+        }
+    </div>
 </div>
 
 @if (TempData["Success"] is not null)
