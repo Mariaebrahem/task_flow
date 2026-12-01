@@ -12,9 +12,19 @@
         f.Due != DueFilter.Any || f.State != StateFilter.Open;
 }
 
+
+
 <div class="container-fluid py-4">
 
     @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, current = "Task list" })
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="fw-bold mb-0">Tasks <small class="text-muted">@Model.ProjectName</small></h2>
@@ -130,10 +140,83 @@
             @if (hasFilters || f.Sort != TaskSort.Manual)
             {
                 <a class="btn btn-outline-secondary" asp-action="Index"
-                   asp-route-projectId="@Model.ProjectId">Clear</a>
+                   asp-route-projectId="@Model.ProjectId"
+                   asp-route-noDefault="true">Clear</a>
             }
         </div>
     </form>
+
+    @{
+        var saved = (IReadOnlyList<SavedFilterView>)ViewBag.Saved;
+    }
+
+    <div class="card card-body shadow-sm mb-4">
+        <h6 class="mb-2">Saved filters</h6>
+
+        @if (saved.Count == 0)
+        {
+            <p class="text-muted small mb-2">You have no saved filters yet.</p>
+        }
+
+        @foreach (var sf in saved)
+        {
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a asp-action="Index" asp-route-projectId="@Model.ProjectId"
+                   asp-route-savedId="@sf.Id">@sf.Name</a>
+                @if (sf.IsDefault)
+                {
+                    <span class="badge bg-primary">Default</span>
+                }
+
+                <form asp-controller="SavedFilter" asp-action="SetDefault" method="post" class="ms-auto">
+                    <input type="hidden" name="projectId" value="@Model.ProjectId" />
+                    <input type="hidden" name="filterId" value="@sf.Id" />
+                    <input type="hidden" name="isDefault" value="@((!sf.IsDefault).ToString().ToLower())" />
+                    <button class="btn btn-sm btn-outline-secondary" type="submit">
+                        @(sf.IsDefault ? "Unset default" : "Make default")
+                    </button>
+                </form>
+
+                <form asp-controller="SavedFilter" asp-action="Delete" method="post"
+                      onsubmit="return confirm('Delete this saved filter?');">
+                    <input type="hidden" name="projectId" value="@Model.ProjectId" />
+                    <input type="hidden" name="filterId" value="@sf.Id" />
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                </form>
+            </div>
+        }
+
+        <hr />
+
+        <form asp-controller="SavedFilter" asp-action="Save" method="post" class="row g-2 align-items-end">
+            <input type="hidden" name="projectId" value="@Model.ProjectId" />
+            <input type="hidden" name="text" value="@f.Text" />
+            <input type="hidden" name="assignee" value="@f.Assignee" />
+            <input type="hidden" name="assigneeUserId" value="@f.AssigneeUserId" />
+            <input type="hidden" name="priority" value="@f.Priority" />
+            <input type="hidden" name="labelId" value="@f.LabelId" />
+            <input type="hidden" name="due" value="@f.Due" />
+            <input type="hidden" name="state" value="@f.State" />
+            <input type="hidden" name="columnId" value="@f.ColumnId" />
+            <input type="hidden" name="sort" value="@f.Sort" />
+            <input type="hidden" name="desc" value="@f.Descending.ToString().ToLower()" />
+
+            <div class="col-md-5">
+                <label class="form-label" for="sf-name">Save the current filter as</label>
+                <input id="sf-name" name="name" class="form-control" maxlength="100" required />
+            </div>
+            <div class="col-md-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="sf-default"
+                           name="makeDefault" value="true" />
+                    <label class="form-check-label" for="sf-default">Make default</label>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" type="submit">Save filter</button>
+            </div>
+        </form>
+    </div>
 
     @if (Model.Rows.Count == 0)
     {

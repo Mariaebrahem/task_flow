@@ -10,13 +10,18 @@ namespace TaskFlow.Web.Controllers;
 public class TaskListController : Controller
 {
     private readonly ITaskSearchService _searchService;
+    private readonly ISavedFilterService _savedFilters;
 
-    public TaskListController(ITaskSearchService searchService)
+    public TaskListController(
+        ITaskSearchService searchService,
+        ISavedFilterService savedFilters)
     {
         _searchService = searchService;
+        _savedFilters = savedFilters;
     }
 
-    // GET: /TaskList?projectId=...&text=...&priority=...
+    // GET: /TaskList?projectId=...  (savedId applies a saved filter;
+    // with no filters at all the default one is applied unless noDefault=true)
     [HttpGet]
     public async Task<IActionResult> Index(
         Guid projectId,
@@ -30,12 +35,26 @@ public class TaskListController : Controller
         Guid? columnId,
         TaskSort sort,
         bool desc,
+        Guid? savedId,
+        bool noDefault = false,
         int page = 1)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Challenge();
 
-        var filter = new TaskSearchFilter
+        TaskSearchFilter? filter = null;
+
+        if (savedId.HasValue)
+        {
+            filter = await _savedFilters.GetAsync(projectId, savedId.Value, userId);
+        }
+        else if (!noDefault && !Request.Query.Keys.Any(k =>
+                     !string.Equals(k, "projectId", StringComparison.OrdinalIgnoreCase)))
+        {
+            filter = await _savedFilters.GetDefaultAsync(projectId, userId);
+        }
+
+        filter ??= new TaskSearchFilter
         {
             Text = text,
             Assignee = assignee,
@@ -46,15 +65,18 @@ public class TaskListController : Controller
             State = state,
             ColumnId = columnId,
             Sort = sort,
-            Descending = desc,
-            Page = page
+            Descending = desc
         };
+
+        filter.Page = page;
 
         var result = await _searchService.SearchAsync(projectId, userId, filter);
 
         if (result is null) return NotFound();
 
         ViewBag.Filter = filter;
+        ViewBag.Saved = await _savedFilters.ListAsync(projectId, userId)
+            ?? (IReadOnlyList<SavedFilterView>)Array.Empty<SavedFilterView>();
 
         return View(result);
     }
