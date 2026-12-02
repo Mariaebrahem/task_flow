@@ -15,4 +15,9 @@ public sealed class TeamDetailsViewModel
     public string? Description { get; init; }
 
     public TeamRole? CurrentUserRole { get; init; }
+
+    // Decided by TeamManagementRules in the service.
+    public bool CanEdit { get; init; }
+
+    public bool CanArchive { get; init; }
 }

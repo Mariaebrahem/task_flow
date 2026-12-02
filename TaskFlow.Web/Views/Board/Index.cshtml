@@ -16,13 +16,22 @@
             </p>
         </div>
 
-        <a asp-controller="Board"
-           asp-action="Create"
-           asp-route-projectId="@Model.ProjectId"
-           asp-route-teamId="@Model.TeamId"
-           class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> Create Board
-        </a>
+        <div class="d-flex gap-2">
+            <a asp-controller="Board"
+               asp-action="Archived"
+               asp-route-projectId="@Model.ProjectId"
+               asp-route-teamId="@Model.TeamId"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-archive"></i> Archived
+            </a>
+            <a asp-controller="Board"
+               asp-action="Create"
+               asp-route-projectId="@Model.ProjectId"
+               asp-route-teamId="@Model.TeamId"
+               class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Create Board
+            </a>
+        </div>
     </div>
 
     @if (TempData["SuccessMessage"] is not null)

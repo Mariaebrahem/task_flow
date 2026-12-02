@@ -6,6 +6,7 @@ using TaskFlow.Services.Projects;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Teams.Models;
 using TaskFlow.Web.Models;
+using TaskFlow.Data.Enums;
 
 namespace TaskFlow.Web.Controllers;
 
@@ -156,6 +157,11 @@ public sealed class ProjectController : Controller
                 project.WorkspaceId,
                 userId) is not null;
 
+        var canManageProject =
+            await _projectService.CanManageProjectAsync(
+                project.Id,
+                userId);
+
         return View(new ProjectDetailsViewModel
         {
             Id = project.Id,
@@ -167,6 +173,11 @@ public sealed class ProjectController : Controller
             Description = project.Description,
             Status = project.Status,
             CurrentUserRole = project.CurrentUserRole,
+            ///
+            StartDate = project.StartDate,
+            EndDate = project.EndDate,
+            CanManageProject = canManageProject,
+            ///
             CanManageMembers = canManageMembers,
             CanOpenTeam = canOpenTeam,
             Members = members
@@ -291,6 +302,178 @@ public sealed class ProjectController : Controller
             new { id = model.ProjectId });
     }
 
+    // ---------------------------------------------------------
+    // Edit, status, archive and restore
+    //
+    // The service enforces every permission. GET Edit also checks access
+    // so someone who may not edit gets the 403 page, not an empty form.
+    // ---------------------------------------------------------
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(Guid id)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Challenge();
+
+        var project = await _projectService.GetProjectAsync(id, null, userId);
+
+        if (project is null)
+            return NotFound();
+
+        if (!await _projectService.CanManageProjectAsync(id, userId))
+            return Forbid();
+
+        return View(new EditProjectViewModel
+        {
+            Id = project.Id,
+            Name = project.Name,
+            Description = project.Description,
+            StartDate = project.StartDate,
+            EndDate = project.EndDate
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(Guid id, EditProjectViewModel model)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Challenge();
+
+        // The route decides which project is edited, not the form.
+        model.Id = id;
+
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var result = await _projectService.UpdateProjectAsync(
+            id,
+            userId,
+            model.Name,
+            model.Description,
+            model.StartDate,
+            model.EndDate);
+
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                result.Error ?? "The project could not be updated.");
+
+            return View(model);
+        }
+
+        TempData["Success"] = "Project updated successfully.";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateStatus(Guid id, ProjectStatus status)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Challenge();
+
+        var result = await _projectService.UpdateProjectStatusAsync(
+            id,
+            userId,
+            status);
+
+        if (result.Succeeded)
+        {
+            TempData["Success"] = "Project status updated.";
+        }
+        else
+        {
+            TempData["Error"] = result.Error ?? "Unable to update the project status.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Archive(Guid id, Guid teamId, Guid workspaceId)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Challenge();
+
+        var result = await _projectService.ArchiveProjectAsync(id, userId);
+
+        if (result.Succeeded)
+        {
+            TempData["Success"] =
+                "Project archived. You can restore it from Archived projects.";
+        }
+        else
+        {
+            TempData["Error"] = result.Error ?? "Unable to archive the project.";
+        }
+
+        return RedirectToAction(nameof(Index), new { teamId, workspaceId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Unarchive(Guid id, Guid teamId, Guid workspaceId)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Challenge();
+
+        var result = await _projectService.UnarchiveProjectAsync(id, userId);
+
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error ?? "Unable to restore the project.";
+
+            return RedirectToAction(nameof(Archived), new { teamId, workspaceId });
+        }
+
+        TempData["Success"] = "Project restored successfully.";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Archived(Guid teamId, Guid? workspaceId = null)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Challenge();
+
+        var team = await _teamService.GetTeamAsync(teamId, workspaceId, userId);
+
+        if (team is null)
+            return NotFound();
+
+        // The service only returns projects this user is allowed to restore.
+        var projects = await _projectService.GetArchivedProjectsAsync(
+            team.Id,
+            userId);
+
+        return View(new ArchivedProjectListViewModel
+        {
+            TeamId = team.Id,
+            WorkspaceId = team.WorkspaceId,
+            WorkspaceName = team.WorkspaceName,
+            TeamName = team.Name,
+            Projects = projects
+        });
+    }
+
+    /// 
     private void SetCreateViewData(TeamDetails team)
     {
         ViewData["WorkspaceId"] = team.WorkspaceId;

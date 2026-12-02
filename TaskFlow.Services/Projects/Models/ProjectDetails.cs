@@ -11,4 +11,6 @@ public sealed record ProjectDetails(
     string Name,
     string? Description,
     ProjectStatus Status,
-    ProjectRole? CurrentUserRole);
+    ProjectRole? CurrentUserRole,
+    DateTime? StartDate,
+    DateTime? EndDate);

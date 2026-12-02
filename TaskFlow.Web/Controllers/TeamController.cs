@@ -39,6 +39,7 @@ public sealed class TeamController : Controller
         {
             WorkspaceId = workspaceId,
             WorkspaceName = workspace.Name,
+            CanViewArchived = WorkspaceManagementRules.CanEdit(workspace.Role),
             Teams = teams
         });
     }
@@ -109,6 +110,8 @@ public sealed class TeamController : Controller
             return NotFound();
         }
 
+        var access = await _teamService.GetTeamManagementAccessAsync(id, userId);
+
         return View(new TeamDetailsViewModel
         {
             Id = team.Id,
@@ -116,7 +119,168 @@ public sealed class TeamController : Controller
             WorkspaceName = team.WorkspaceName,
             Name = team.Name,
             Description = team.Description,
-            CurrentUserRole = team.CurrentUserRole
+            CurrentUserRole = team.CurrentUserRole,
+            CanEdit = access.CanEdit,
+            CanArchive = access.CanArchive
+        });
+    }
+
+    // ---------------------------------------------------------
+    // Edit, archive and restore
+    //
+    // The service enforces every permission. GET Edit also checks access
+    // so someone who may not edit gets the 403 page, not an empty form.
+    // ---------------------------------------------------------
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(Guid id)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var access = await _teamService.GetTeamManagementAccessAsync(id, userId);
+        if (access is null)
+        {
+            return NotFound();
+        }
+
+        if (!access.CanEdit)
+        {
+            return Forbid();
+        }
+
+        var team = await _teamService.GetTeamAsync(id, null, userId);
+        if (team is null)
+        {
+            return NotFound();
+        }
+
+        return View(new EditTeamViewModel
+        {
+            Id = team.Id,
+            Name = team.Name,
+            Description = team.Description
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(Guid id, EditTeamViewModel model)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        // The route decides which team is edited, not the form.
+        model.Id = id;
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var result = await _teamService.UpdateTeamAsync(
+            id,
+            userId,
+            model.Name,
+            model.Description);
+
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                result.Error ?? "The team could not be updated.");
+
+            return View(model);
+        }
+
+        TempData["Success"] = "Team updated successfully.";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Archive(Guid id, Guid workspaceId)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var result = await _teamService.ArchiveTeamAsync(id, userId);
+
+        if (result.Succeeded)
+        {
+            TempData["Success"] =
+                "Team archived. You can restore it from Archived teams.";
+        }
+        else
+        {
+            TempData["Error"] = result.Error ?? "Unable to archive the team.";
+        }
+
+        return RedirectToAction(nameof(Index), new { workspaceId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Unarchive(Guid id, Guid workspaceId)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var result = await _teamService.UnarchiveTeamAsync(id, userId);
+
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error ?? "Unable to restore the team.";
+
+            return RedirectToAction(nameof(Archived), new { workspaceId });
+        }
+
+        TempData["Success"] = "Team restored successfully.";
+
+        return RedirectToAction(nameof(Details), new { id, workspaceId });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Archived(Guid workspaceId)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var workspace = await _workspaceService.GetWorkspaceAsync(workspaceId, userId);
+        if (workspace is null)
+        {
+            return NotFound();
+        }
+
+        // Owners and Admins only (the same people who may restore teams).
+        if (!WorkspaceManagementRules.CanEdit(workspace.Role))
+        {
+            return Forbid();
+        }
+
+        var teams = await _teamService.GetArchivedTeamsAsync(workspaceId, userId);
+
+        return View(new ArchivedTeamListViewModel
+        {
+            WorkspaceId = workspaceId,
+            WorkspaceName = workspace.Name,
+            Teams = teams
         });
     }
 

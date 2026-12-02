@@ -3,7 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Boards.Models;
+using TaskFlow.Services.Projects;
+using TaskFlow.Services.Projects.Models;
+using TaskEntity = TaskFlow.Data.Entities.Task;
 
 namespace TaskFlow.Services.Boards;
 
@@ -221,9 +225,13 @@ public sealed class BoardService : IBoardService
                 .Where(project => project.TeamId == expectedTeamId.Value);
         }
 
-        var projectExists = await projectQuery.AnyAsync();
+        // Project existence and its workspace in one query: the activity log
+        // needs the workspace, and Board has no WorkspaceId column itself.
+        var workspaceId = await projectQuery
+            .Select(project => (Guid?)project.Team.WorkspaceId)
+            .SingleOrDefaultAsync();
 
-        if (!projectExists)
+        if (workspaceId is null)
         {
             return BoardCreationResult.Failure(
                 "The project could not be found or you do not have permission to manage it.");
@@ -281,6 +289,15 @@ public sealed class BoardService : IBoardService
         });
 
         _dbContext.Boards.Add(board);
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspaceId,
+            projectId: projectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Created,
+            description: $"Board \"{trimmedName}\" was created.");
 
         try
         {
@@ -540,4 +557,525 @@ public sealed class BoardService : IBoardService
         return await GetManageableProjects(userId)
             .AnyAsync(project => project.Id == projectId);
     }
+
+
+    // ---------------------------------------------------------
+    // Edit, archive and restore a board
+    //
+    // All of these need project-management rights (the same rule as
+    // GetManageableProjects). Someone who cannot see the board gets
+    // "Board not found." so its existence is never revealed.
+    // ---------------------------------------------------------
+
+    // ---------------------------------------------------------
+    // Update Board 
+    // ---------------------------------------------------------
+    public async Task<ProjectMemberOperationResult> UpdateBoardAsync(
+        Guid boardId,
+        string userId,
+        string name,
+        string? description)
+    {
+        var state = await GetBoardManagementStateAsync(boardId, userId);
+
+        if (state is null ||
+            !state.CanSee ||
+            state.IsBoardArchived ||
+            state.IsParentArchived)
+        {
+            return ProjectMemberOperationResult.Failure("Board not found.");
+        }
+
+        if (!state.CanManage)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You do not have permission to edit this board.");
+        }
+
+        var trimmedName = name?.Trim() ?? string.Empty;
+
+        if (trimmedName.Length == 0 || trimmedName.Length > 150)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "Board name must be between 1 and 150 characters.");
+        }
+
+        var normalizedDescription =
+            string.IsNullOrWhiteSpace(description)
+                ? null
+                : description.Trim();
+
+        if (normalizedDescription?.Length > 1000)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "Board description cannot exceed 1000 characters.");
+        }
+
+        var board = await _dbContext.Boards
+            .SingleOrDefaultAsync(item =>
+                item.Id == boardId && !item.IsArchived);
+
+        if (board is null)
+        {
+            return ProjectMemberOperationResult.Failure("Board not found.");
+        }
+
+        // Board names are unique inside a project, archived boards included.
+        var nameInUse = await _dbContext.Boards
+            .AnyAsync(item =>
+                item.ProjectId == board.ProjectId &&
+                item.Id != boardId &&
+                item.Name == trimmedName);
+
+        if (nameInUse)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "Another board in this project already uses that name.");
+        }
+
+        board.Name = trimmedName;
+        board.Description = normalizedDescription;
+        board.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: state.WorkspaceId,
+            projectId: board.ProjectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Board \"{trimmedName}\" was updated.");
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The board could not be updated.");
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Archive Board: Archiving never deletes anything: columns and tasks stay as they are
+    // ---------------------------------------------------------
+    public async Task<ProjectMemberOperationResult> ArchiveBoardAsync(
+        Guid boardId,
+        string userId)
+    {
+        var state = await GetBoardManagementStateAsync(boardId, userId);
+
+        if (state is null || !state.CanSee || state.IsParentArchived)
+        {
+            return ProjectMemberOperationResult.Failure("Board not found.");
+        }
+
+        if (!state.CanManage)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You do not have permission to archive this board.");
+        }
+
+        if (state.IsBoardArchived)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This board is already archived.");
+        }
+
+        if (state.IsDefault)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The default board cannot be archived.");
+        }
+
+        var board = await _dbContext.Boards
+            .SingleOrDefaultAsync(item =>
+                item.Id == boardId && !item.IsArchived);
+
+        if (board is null)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This board is already archived.");
+        }
+
+        board.IsArchived = true;
+        board.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: state.WorkspaceId,
+            projectId: board.ProjectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Archived,
+            description: $"Board \"{board.Name}\" was archived.");
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The board could not be archived.");
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Unarchive Board
+    // ---------------------------------------------------------
+    public async Task<ProjectMemberOperationResult> UnarchiveBoardAsync(
+        Guid boardId,
+        string userId)
+    {
+        var state = await GetBoardManagementStateAsync(boardId, userId);
+
+        if (state is null || !state.CanSee || state.IsParentArchived)
+        {
+            return ProjectMemberOperationResult.Failure("Board not found.");
+        }
+
+        if (!state.CanManage)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You do not have permission to restore this board.");
+        }
+
+        if (!state.IsBoardArchived)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This board is not archived.");
+        }
+
+        var board = await _dbContext.Boards
+            .SingleOrDefaultAsync(item =>
+                item.Id == boardId && item.IsArchived);
+
+        if (board is null)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This board is not archived.");
+        }
+
+        board.IsArchived = false;
+        board.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: state.WorkspaceId,
+            projectId: board.ProjectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Restored,
+            description: $"Board \"{board.Name}\" was restored.");
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The board could not be restored.");
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Get Archived Boards
+    // ---------------------------------------------------------
+    public async Task<IReadOnlyList<ArchivedBoardItem>> GetArchivedBoardsAsync(
+        Guid projectId,
+        string userId)
+    {
+        if (projectId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<ArchivedBoardItem>();
+        }
+
+        return await _dbContext.Boards
+            .AsNoTracking()
+            .Where(board =>
+                board.ProjectId == projectId &&
+                board.IsArchived &&
+                GetManageableProjects(userId)
+                    .Any(project => project.Id == board.ProjectId))
+            .OrderBy(board => board.Name)
+            .Select(board => new ArchivedBoardItem(
+                board.Id,
+                board.ProjectId,
+                board.Name,
+                board.Description,
+                board.Columns.Count,
+                board.UpdatedAt))
+            .ToListAsync();
+    }
+
+    // ---------------------------------------------------------
+    // What the user can do around one board, archived boards included
+    // (restoring needs to see them). Null when the board does not exist.
+    // ---------------------------------------------------------
+    private async Task<BoardManagementState?> GetBoardManagementStateAsync(
+        Guid boardId,
+        string userId)
+    {
+        if (boardId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        return await _dbContext.Boards
+            .AsNoTracking()
+            .Where(board => board.Id == boardId)
+            .Select(board => new BoardManagementState(
+                board.Project.Team.WorkspaceId,
+                board.Project.Team.Workspace.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    (member.Role == WorkspaceRole.Owner ||
+                     member.Role == WorkspaceRole.Admin)) ||
+                board.Project.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive),
+                board.Project.Team.Workspace.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    (member.Role == WorkspaceRole.Owner ||
+                     member.Role == WorkspaceRole.Admin)) ||
+                board.Project.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    member.Role == ProjectRole.Manager),
+                board.IsArchived,
+                board.IsDefault,
+                board.Project.IsArchived ||
+                board.Project.Team.IsArchived ||
+                board.Project.Team.Workspace.IsArchived))
+            .SingleOrDefaultAsync();
+    }
+
+    // WorkspaceId      = the workspace that owns the board's project, for activity logs
+    // CanSee           = Workspace Owner/Admin or any active project member
+    // CanManage        = Workspace Owner/Admin or an active Project Manager
+    // IsParentArchived = the project, its team or its workspace is archived
+    private sealed record BoardManagementState(
+        Guid WorkspaceId,
+        bool CanSee,
+        bool CanManage,
+        bool IsBoardArchived,
+        bool IsDefault,
+        bool IsParentArchived);
+
+
+    // ---------------------------------------------------------
+    // Move a task (drag and drop)
+    //
+    // Task positions are unique per column (including archived tasks),
+    // so the new order is written in two steps inside one transaction:
+    // first every affected task gets a unique negative position, then the
+    // final 0..n-1 positions. This is the same technique
+    // ReorderColumnsAsync uses.
+    // ---------------------------------------------------------
+
+    private IQueryable<Project> GetWritableProjects(string userId)
+    {
+        return _dbContext.Projects.WritableBy(userId);
+    }
+
+    public async Task<ProjectMemberOperationResult> MoveTaskAsync(
+        Guid taskId,
+        string userId,
+        Guid targetColumnId,
+        int targetIndex)
+    {
+        if (taskId == Guid.Empty ||
+            targetColumnId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId) ||
+            targetIndex < 0)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "A valid task, column and position are required.");
+        }
+
+        var task = await _dbContext.Tasks
+            .Include(item => item.BoardColumn)
+            .SingleOrDefaultAsync(item =>
+                item.Id == taskId && !item.IsArchived);
+
+        if (task is null)
+        {
+            return ProjectMemberOperationResult.Failure("Task not found.");
+        }
+
+        var boardId = task.BoardColumn.BoardId;
+
+        var canRead = await _dbContext.Boards
+            .AnyAsync(board =>
+                board.Id == boardId &&
+                !board.IsArchived &&
+                GetAccessibleProjects(userId)
+                    .Any(project => project.Id == board.ProjectId));
+
+        if (!canRead)
+        {
+            return ProjectMemberOperationResult.Failure("Task not found.");
+        }
+
+        var canWrite = await _dbContext.Boards
+            .AnyAsync(board =>
+                board.Id == boardId &&
+                GetWritableProjects(userId)
+                    .Any(project => project.Id == board.ProjectId));
+
+        if (!canWrite)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You have view-only access to this project, so you cannot move tasks.");
+        }
+
+        // Tasks can only move inside their own board.
+        var targetColumn = await _dbContext.BoardColumns
+            .Include(column => column.Board)
+                .ThenInclude(board => board.Project)
+                    .ThenInclude(project => project.Team)
+            .SingleOrDefaultAsync(column =>
+                column.Id == targetColumnId &&
+                column.BoardId == boardId);
+
+        if (targetColumn is null)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The destination column was not found on this board.");
+        }
+
+        var sourceColumn = task.BoardColumn;
+        var sameColumn = sourceColumn.Id == targetColumn.Id;
+
+        // Every task of the destination (archived ones too, they still own
+        // a position), in order, without the task being moved.
+        var destinationTasks = await _dbContext.Tasks
+            .Where(item =>
+                item.BoardColumnId == targetColumn.Id &&
+                item.Id != task.Id)
+            .OrderBy(item => item.Position)
+            .ToListAsync();
+
+        if (!sameColumn && targetColumn.WipLimit.HasValue)
+        {
+            var activeCount = destinationTasks.Count(item => !item.IsArchived);
+
+            if (activeCount >= targetColumn.WipLimit.Value)
+            {
+                return ProjectMemberOperationResult.Failure(
+                    $"The \"{targetColumn.Name}\" column has reached its WIP limit of {targetColumn.WipLimit.Value}.");
+            }
+        }
+
+        // targetIndex counts visible tasks only; find where that is in the
+        // full list. Past the end means last.
+        var insertAt = destinationTasks.Count;
+        var visibleSeen = 0;
+
+        for (var index = 0; index < destinationTasks.Count; index++)
+        {
+            if (destinationTasks[index].IsArchived)
+            {
+                continue;
+            }
+
+            if (visibleSeen == targetIndex)
+            {
+                insertAt = index;
+                break;
+            }
+
+            visibleSeen++;
+        }
+
+        destinationTasks.Insert(insertAt, task);
+
+        var sourceTasks = sameColumn
+            ? new List<TaskEntity>()
+            : await _dbContext.Tasks
+                .Where(item =>
+                    item.BoardColumnId == sourceColumn.Id &&
+                    item.Id != task.Id)
+                .OrderBy(item => item.Position)
+                .ToListAsync();
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync();
+
+        try
+        {
+            // Step 1: unique temporary positions.
+            for (var index = 0; index < destinationTasks.Count; index++)
+            {
+                destinationTasks[index].Position = -(index + 1);
+            }
+
+            for (var index = 0; index < sourceTasks.Count; index++)
+            {
+                sourceTasks[index].Position = -(index + 1);
+            }
+
+            if (!sameColumn)
+            {
+                var now = DateTime.UtcNow;
+
+                task.BoardColumnId = targetColumn.Id;
+                task.UpdatedAt = now;
+                task.CompletedAt = targetColumn.IsCompleted
+                    ? task.CompletedAt ?? now
+                    : null;
+
+                // Logged inside the same transaction: if the move fails and
+                // rolls back, the activity row rolls back with it.
+                _dbContext.LogActivity(
+                    actorUserId: userId,
+                    workspaceId: targetColumn.Board.Project.Team.WorkspaceId,
+                    projectId: targetColumn.Board.ProjectId,
+                    entityType: ActivityEntityTypes.Task,
+                    entityId: task.Id,
+                    actionType: ActivityActionType.Moved,
+                    description: $"Task \"{task.Title}\" moved from \"{sourceColumn.Name}\" to \"{targetColumn.Name}\".",
+                    oldValue: sourceColumn.Name,
+                    newValue: targetColumn.Name);
+            }
+
+            await _dbContext.SaveChangesAsync();
+
+            // Step 2: final sequential positions.
+            for (var index = 0; index < destinationTasks.Count; index++)
+            {
+                destinationTasks[index].Position = index;
+            }
+
+            for (var index = 0; index < sourceTasks.Count; index++)
+            {
+                sourceTasks[index].Position = index;
+            }
+
+            await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync();
+
+            return ProjectMemberOperationResult.Failure(
+                "The task could not be moved. Refresh the board and try again.");
+        }
+    }
+
 }

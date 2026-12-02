@@ -15,8 +15,32 @@
         <h1 class="h2 mb-1">Teams</h1>
         <p class="text-muted mb-0">Teams in @Model.WorkspaceName.</p>
     </div>
-    <a asp-action="Create" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-primary">Create team</a>
+        <div class="d-flex gap-2">
+        @if (Model.CanViewArchived)
+        {
+            <a asp-action="Archived" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-secondary">
+                <i class="bi bi-archive me-1"></i>Archived
+            </a>
+        }
+        <a asp-action="Create" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-primary">Create team</a>
+    </div>
 </div>
+
+@if (TempData["Success"] is not null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["Error"] is not null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
 
 @if (Model.Teams.Count == 0)
 {

@@ -15,6 +15,12 @@ public sealed class WorkspaceDetailsViewModel
 
     public bool CanManageMembers { get; init; }
 
+
+    // Decided from WorkspaceManagementRules; the service enforces them again.
+    public bool CanEdit { get; init; }
+
+    public bool CanArchive { get; init; }
+
     // The roles the current user may give to other people.
     public IReadOnlyList<WorkspaceRole> AssignableRoles { get; init; }
         = Array.Empty<WorkspaceRole>();

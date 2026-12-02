@@ -288,6 +288,9 @@ namespace TaskFlow.Data.Migrations
                     b.Property<string>("OldValue")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("UserAgent")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -305,6 +308,8 @@ namespace TaskFlow.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("EntityType", "EntityId");
+
+                    b.HasIndex("ProjectId", "CreatedAt");
 
                     b.HasIndex("WorkspaceId", "CreatedAt");
 
@@ -1872,6 +1877,11 @@ namespace TaskFlow.Data.Migrations
 
             modelBuilder.Entity("TaskFlow.Data.Entities.ActivityLog", b =>
                 {
+                    b.HasOne("TaskFlow.Data.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("TaskFlow.Data.Entities.ApplicationUser", "User")
                         .WithMany("ActivityLogs")
                         .HasForeignKey("UserId")
@@ -1881,6 +1891,8 @@ namespace TaskFlow.Data.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Project");
 
                     b.Navigation("User");
 

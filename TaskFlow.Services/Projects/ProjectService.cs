@@ -4,6 +4,7 @@ using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Projects.Models;
+using TaskFlow.Services.Activity;
 
 namespace TaskFlow.Services.Projects;
 
@@ -154,8 +155,10 @@ public sealed class ProjectService : IProjectService
                 project.Members
                     .Where(member =>
                         member.UserId == userId && member.IsActive)
-                    .Select(member => (ProjectRole?)member.Role)
-                    .FirstOrDefault()))
+                                        .Select(member => (ProjectRole?)member.Role)
+                    .FirstOrDefault(),
+                project.StartDate,
+                project.EndDate))
             .SingleOrDefaultAsync();
     }
 
@@ -259,6 +262,15 @@ public sealed class ProjectService : IProjectService
 
         _dbContext.Projects.Add(project);
         _dbContext.ProjectMembers.Add(membership);
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: team.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Created,
+            description: $"Project \"{trimmedName}\" was created.");
 
         try
         {
@@ -580,4 +592,391 @@ public sealed class ProjectService : IProjectService
 
         return await CanManageMembersAsync(project, userId);
     }
+
+
+    // ---------------------------------------------------------
+    // Edit, status, archive and restore
+    //
+    // Everything here needs project-management rights: a Workspace
+    // Owner/Admin or an active Project Manager (ProjectAccess.ManageableBy).
+    // Someone who cannot even see the project gets "Project not found." so
+    // its existence is never revealed.
+    // ---------------------------------------------------------
+
+    public async Task<bool> CanManageProjectAsync(
+        Guid projectId,
+        string userId)
+    {
+        if (projectId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+            return false;
+
+        return await _dbContext.Projects
+            .ManageableBy(userId)
+            .AnyAsync(project => project.Id == projectId);
+    }
+
+    public async Task<ProjectMemberOperationResult> UpdateProjectAsync(
+        Guid projectId,
+        string actorUserId,
+        string name,
+        string? description,
+        DateTime? startDate,
+        DateTime? endDate)
+    {
+        var state = await GetProjectManagementStateAsync(projectId, actorUserId);
+
+        if (state is null ||
+            !state.CanSee ||
+            state.IsProjectArchived ||
+            state.IsParentArchived)
+        {
+            return ProjectMemberOperationResult.Failure("Project not found.");
+        }
+
+        if (!state.CanManage)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You do not have permission to edit this project.");
+        }
+
+        var trimmedName = name?.Trim() ?? string.Empty;
+        if (trimmedName.Length == 0 || trimmedName.Length > 200)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "Project name must be between 1 and 200 characters.");
+        }
+
+        var normalizedDescription = string.IsNullOrWhiteSpace(description)
+            ? null
+            : description.Trim();
+        if (normalizedDescription?.Length > 2000)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "Project description cannot exceed 2000 characters.");
+        }
+
+        // Dates are whole days; drop any time of day.
+        var start = startDate?.Date;
+        var end = endDate?.Date;
+
+        if (start.HasValue && end.HasValue && end.Value < start.Value)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "End date cannot be before the start date.");
+        }
+
+        var project = await _dbContext.Projects
+            .FirstOrDefaultAsync(item =>
+                item.Id == projectId &&
+                !item.IsArchived &&
+                !item.Team.IsArchived &&
+                !item.Team.Workspace.IsArchived);
+
+        if (project is null)
+        {
+            return ProjectMemberOperationResult.Failure("Project not found.");
+        }
+
+        project.Name = trimmedName;
+        project.Description = normalizedDescription;
+        project.StartDate = start;
+        project.EndDate = end;
+        project.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Project \"{trimmedName}\" was updated.");
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The project could not be updated.");
+        }
+    }
+
+    public async Task<ProjectMemberOperationResult> UpdateProjectStatusAsync(
+        Guid projectId,
+        string actorUserId,
+        ProjectStatus status)
+    {
+        var state = await GetProjectManagementStateAsync(projectId, actorUserId);
+
+        if (state is null ||
+            !state.CanSee ||
+            state.IsProjectArchived ||
+            state.IsParentArchived)
+        {
+            return ProjectMemberOperationResult.Failure("Project not found.");
+        }
+
+        if (!state.CanManage)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You do not have permission to change the status of this project.");
+        }
+
+        if (!Enum.IsDefined(status))
+        {
+            return ProjectMemberOperationResult.Failure("Invalid project status.");
+        }
+
+        var project = await _dbContext.Projects
+            .FirstOrDefaultAsync(item =>
+                item.Id == projectId &&
+                !item.IsArchived &&
+                !item.Team.IsArchived &&
+                !item.Team.Workspace.IsArchived);
+
+        if (project is null)
+        {
+            return ProjectMemberOperationResult.Failure("Project not found.");
+        }
+
+        // Nothing to change; leave UpdatedAt alone.
+        if (project.Status == status)
+        {
+            return ProjectMemberOperationResult.Success();
+        }
+
+        var previousStatus = project.Status;
+
+        project.Status = status;
+        project.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Project \"{project.Name}\" status changed from {previousStatus} to {status}.",
+            oldValue: previousStatus.ToString(),
+            newValue: status.ToString());
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The project status could not be updated.");
+        }
+    }
+
+    public async Task<ProjectMemberOperationResult> ArchiveProjectAsync(
+        Guid projectId,
+        string actorUserId)
+    {
+        var state = await GetProjectManagementStateAsync(projectId, actorUserId);
+
+        if (state is null || !state.CanSee || state.IsParentArchived)
+        {
+            return ProjectMemberOperationResult.Failure("Project not found.");
+        }
+
+        if (!state.CanManage)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You do not have permission to archive this project.");
+        }
+
+        if (state.IsProjectArchived)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This project is already archived.");
+        }
+
+        var project = await _dbContext.Projects
+            .FirstOrDefaultAsync(item =>
+                item.Id == projectId && !item.IsArchived);
+
+        if (project is null)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This project is already archived.");
+        }
+
+        project.IsArchived = true;
+        project.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Archived,
+            description: $"Project \"{project.Name}\" was archived.");
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The project could not be archived.");
+        }
+    }
+
+    public async Task<ProjectMemberOperationResult> UnarchiveProjectAsync(
+        Guid projectId,
+        string actorUserId)
+    {
+        var state = await GetProjectManagementStateAsync(projectId, actorUserId);
+
+        if (state is null || !state.CanSee || state.IsParentArchived)
+        {
+            return ProjectMemberOperationResult.Failure("Project not found.");
+        }
+
+        if (!state.CanManage)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "You do not have permission to restore this project.");
+        }
+
+        if (!state.IsProjectArchived)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This project is not archived.");
+        }
+
+        var project = await _dbContext.Projects
+            .FirstOrDefaultAsync(item =>
+                item.Id == projectId && item.IsArchived);
+
+        if (project is null)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "This project is not archived.");
+        }
+
+        project.IsArchived = false;
+        project.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Restored,
+            description: $"Project \"{project.Name}\" was restored.");
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return ProjectMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return ProjectMemberOperationResult.Failure(
+                "The project could not be restored.");
+        }
+    }
+
+    public async Task<IReadOnlyList<ArchivedProjectItem>> GetArchivedProjectsAsync(
+        Guid teamId,
+        string userId)
+    {
+        if (teamId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<ArchivedProjectItem>();
+        }
+
+        return await _dbContext.Projects
+            .AsNoTracking()
+            .Where(project =>
+                project.TeamId == teamId &&
+                project.IsArchived &&
+                !project.Team.IsArchived &&
+                !project.Team.Workspace.IsArchived &&
+                (project.Team.Workspace.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    (member.Role == WorkspaceRole.Owner ||
+                     member.Role == WorkspaceRole.Admin)) ||
+                 project.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    member.Role == ProjectRole.Manager)))
+            .OrderBy(project => project.Name)
+            .Select(project => new ArchivedProjectItem(
+                project.Id,
+                project.TeamId,
+                project.Team.WorkspaceId,
+                project.Name,
+                project.Description,
+                project.Status,
+                project.UpdatedAt))
+            .ToListAsync();
+    }
+
+    // What the user can do around one project, including archived ones
+    // (restoring needs to see them). Null when the project does not exist.
+    private async Task<ProjectManagementState?> GetProjectManagementStateAsync(
+        Guid projectId,
+        string userId)
+    {
+        if (projectId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        return await _dbContext.Projects
+            .AsNoTracking()
+            .Where(project => project.Id == projectId)
+            .Select(project => new ProjectManagementState(
+                project.Team.WorkspaceId,
+                project.Team.Workspace.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    (member.Role == WorkspaceRole.Owner ||
+                     member.Role == WorkspaceRole.Admin)) ||
+                project.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive),
+                project.Team.Workspace.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    (member.Role == WorkspaceRole.Owner ||
+                     member.Role == WorkspaceRole.Admin)) ||
+                project.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    member.Role == ProjectRole.Manager),
+                project.IsArchived,
+                project.Team.IsArchived || project.Team.Workspace.IsArchived))
+            .SingleOrDefaultAsync();
+    }
+
+    // WorkspaceId      = the workspace that owns the project, for activity logs
+    // CanSee           = ProjectAccess.ReadableBy rule (Owner/Admin or any member)
+    // CanManage        = ProjectAccess.ManageableBy rule (Owner/Admin or Manager)
+    // IsParentArchived = the team or its workspace is archived
+    private sealed record ProjectManagementState(
+        Guid WorkspaceId,
+        bool CanSee,
+        bool CanManage,
+        bool IsProjectArchived,
+        bool IsParentArchived);
 }

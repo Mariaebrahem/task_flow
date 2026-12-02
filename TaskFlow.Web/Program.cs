@@ -1,9 +1,9 @@
-
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Boards;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Security;
@@ -11,14 +11,13 @@ using TaskFlow.Services.Tasks;
 using TaskFlow.Services.Tasks.Assignments;
 using TaskFlow.Services.Tasks.Checklists;
 using TaskFlow.Services.Tasks.Comments;
-using TaskFlow.Services.Tasks.Subtasks;
-using TaskFlow.Services.Tasks.Labels;
 using TaskFlow.Services.Tasks.Duplication;
+using TaskFlow.Services.Tasks.Labels;
 using TaskFlow.Services.Tasks.Search;
+using TaskFlow.Services.Tasks.Subtasks;
 using TaskFlow.Services.Tasks.TimeTracking;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
-
 
 namespace TaskFlow.Web
 {
@@ -46,12 +45,12 @@ namespace TaskFlow.Web
 
             builder.Services.AddSingleton<IWebhookSecretProtector, DataProtectionWebhookSecretProtector>();
             builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
+            builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();
-           
             builder.Services.AddScoped<IBoardService, BoardService>();
             builder.Services.AddScoped<ITaskService, TaskService>();
-            builder.Services.AddScoped<ITaskAssignmentService,TaskAssignmentService>();
+            builder.Services.AddScoped<ITaskAssignmentService, TaskAssignmentService>();
             builder.Services.AddScoped<ITaskCommentService, TaskCommentService>();
             builder.Services.AddScoped<IChecklistService, ChecklistService>();
             builder.Services.AddScoped<ISubtaskService, SubtaskService>();
@@ -61,6 +60,7 @@ namespace TaskFlow.Web
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddScoped<ITimeTrackingService, TimeTrackingService>();
             builder.Services.AddScoped<ISavedFilterService, SavedFilterService>();
+
             // Database Configuration
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(
@@ -89,6 +89,7 @@ namespace TaskFlow.Web
                 options.AccessDeniedPath = "/Home/AccessDenied";
                 options.SlidingExpiration = true;
             });
+
             // Add MVC services
             builder.Services.AddControllersWithViews();
 

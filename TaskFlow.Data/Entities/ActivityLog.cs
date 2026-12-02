@@ -6,6 +6,12 @@ public class ActivityLog
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid? WorkspaceId { get; set; }
+
+    // The project this activity belongs to: the project itself for project
+    // activity, the owning project for board and task activity, and null
+    // for workspace and team activity.
+    public Guid? ProjectId { get; set; }
+
     public string? UserId { get; set; }
     public string EntityType { get; set; } = string.Empty;
     public Guid EntityId { get; set; }
@@ -18,5 +24,6 @@ public class ActivityLog
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Workspace? Workspace { get; set; }
+    public Project? Project { get; set; }
     public ApplicationUser? User { get; set; }
 }
