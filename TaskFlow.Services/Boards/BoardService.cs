@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Boards.Models;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Projects.Models;
@@ -224,9 +225,13 @@ public sealed class BoardService : IBoardService
                 .Where(project => project.TeamId == expectedTeamId.Value);
         }
 
-        var projectExists = await projectQuery.AnyAsync();
+        // Project existence and its workspace in one query: the activity log
+        // needs the workspace, and Board has no WorkspaceId column itself.
+        var workspaceId = await projectQuery
+            .Select(project => (Guid?)project.Team.WorkspaceId)
+            .SingleOrDefaultAsync();
 
-        if (!projectExists)
+        if (workspaceId is null)
         {
             return BoardCreationResult.Failure(
                 "The project could not be found or you do not have permission to manage it.");
@@ -284,6 +289,15 @@ public sealed class BoardService : IBoardService
         });
 
         _dbContext.Boards.Add(board);
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspaceId,
+            projectId: projectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Created,
+            description: $"Board \"{trimmedName}\" was created.");
 
         try
         {
@@ -623,6 +637,15 @@ public sealed class BoardService : IBoardService
         board.Description = normalizedDescription;
         board.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: state.WorkspaceId,
+            projectId: board.ProjectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Board \"{trimmedName}\" was updated.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -681,6 +704,15 @@ public sealed class BoardService : IBoardService
         board.IsArchived = true;
         board.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: state.WorkspaceId,
+            projectId: board.ProjectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Archived,
+            description: $"Board \"{board.Name}\" was archived.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -732,6 +764,15 @@ public sealed class BoardService : IBoardService
 
         board.IsArchived = false;
         board.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: state.WorkspaceId,
+            projectId: board.ProjectId,
+            entityType: ActivityEntityTypes.Board,
+            entityId: board.Id,
+            actionType: ActivityActionType.Restored,
+            description: $"Board \"{board.Name}\" was restored.");
 
         try
         {
@@ -795,6 +836,7 @@ public sealed class BoardService : IBoardService
             .AsNoTracking()
             .Where(board => board.Id == boardId)
             .Select(board => new BoardManagementState(
+                board.Project.Team.WorkspaceId,
                 board.Project.Team.Workspace.Members.Any(member =>
                     member.UserId == userId &&
                     member.IsActive &&
@@ -820,10 +862,12 @@ public sealed class BoardService : IBoardService
             .SingleOrDefaultAsync();
     }
 
-    // CanSee    = Workspace Owner/Admin or any active project member
-    // CanManage = Workspace Owner/Admin or an active Project Manager
+    // WorkspaceId      = the workspace that owns the board's project, for activity logs
+    // CanSee           = Workspace Owner/Admin or any active project member
+    // CanManage        = Workspace Owner/Admin or an active Project Manager
     // IsParentArchived = the project, its team or its workspace is archived
     private sealed record BoardManagementState(
+        Guid WorkspaceId,
         bool CanSee,
         bool CanManage,
         bool IsBoardArchived,
@@ -899,6 +943,9 @@ public sealed class BoardService : IBoardService
 
         // Tasks can only move inside their own board.
         var targetColumn = await _dbContext.BoardColumns
+            .Include(column => column.Board)
+                .ThenInclude(board => board.Project)
+                    .ThenInclude(project => project.Team)
             .SingleOrDefaultAsync(column =>
                 column.Id == targetColumnId &&
                 column.BoardId == boardId);
@@ -989,6 +1036,19 @@ public sealed class BoardService : IBoardService
                 task.CompletedAt = targetColumn.IsCompleted
                     ? task.CompletedAt ?? now
                     : null;
+
+                // Logged inside the same transaction: if the move fails and
+                // rolls back, the activity row rolls back with it.
+                _dbContext.LogActivity(
+                    actorUserId: userId,
+                    workspaceId: targetColumn.Board.Project.Team.WorkspaceId,
+                    projectId: targetColumn.Board.ProjectId,
+                    entityType: ActivityEntityTypes.Task,
+                    entityId: task.Id,
+                    actionType: ActivityActionType.Moved,
+                    description: $"Task \"{task.Title}\" moved from \"{sourceColumn.Name}\" to \"{targetColumn.Name}\".",
+                    oldValue: sourceColumn.Name,
+                    newValue: targetColumn.Name);
             }
 
             await _dbContext.SaveChangesAsync();

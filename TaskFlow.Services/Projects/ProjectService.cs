@@ -4,6 +4,7 @@ using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Projects.Models;
+using TaskFlow.Services.Activity;
 
 namespace TaskFlow.Services.Projects;
 
@@ -261,6 +262,15 @@ public sealed class ProjectService : IProjectService
 
         _dbContext.Projects.Add(project);
         _dbContext.ProjectMembers.Add(membership);
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: team.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Created,
+            description: $"Project \"{trimmedName}\" was created.");
 
         try
         {
@@ -673,6 +683,15 @@ public sealed class ProjectService : IProjectService
         project.EndDate = end;
         project.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Project \"{trimmedName}\" was updated.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -730,8 +749,21 @@ public sealed class ProjectService : IProjectService
             return ProjectMemberOperationResult.Success();
         }
 
+        var previousStatus = project.Status;
+
         project.Status = status;
         project.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Project \"{project.Name}\" status changed from {previousStatus} to {status}.",
+            oldValue: previousStatus.ToString(),
+            newValue: status.ToString());
 
         try
         {
@@ -782,6 +814,15 @@ public sealed class ProjectService : IProjectService
         project.IsArchived = true;
         project.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Archived,
+            description: $"Project \"{project.Name}\" was archived.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -830,6 +871,15 @@ public sealed class ProjectService : IProjectService
 
         project.IsArchived = false;
         project.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: actorUserId,
+            workspaceId: state.WorkspaceId,
+            projectId: project.Id,
+            entityType: ActivityEntityTypes.Project,
+            entityId: project.Id,
+            actionType: ActivityActionType.Restored,
+            description: $"Project \"{project.Name}\" was restored.");
 
         try
         {
@@ -896,6 +946,7 @@ public sealed class ProjectService : IProjectService
             .AsNoTracking()
             .Where(project => project.Id == projectId)
             .Select(project => new ProjectManagementState(
+                project.Team.WorkspaceId,
                 project.Team.Workspace.Members.Any(member =>
                     member.UserId == userId &&
                     member.IsActive &&
@@ -918,10 +969,12 @@ public sealed class ProjectService : IProjectService
             .SingleOrDefaultAsync();
     }
 
-    // CanSee    = ProjectAccess.ReadableBy rule (Owner/Admin or any member)
-    // CanManage = ProjectAccess.ManageableBy rule (Owner/Admin or Manager)
+    // WorkspaceId      = the workspace that owns the project, for activity logs
+    // CanSee           = ProjectAccess.ReadableBy rule (Owner/Admin or any member)
+    // CanManage        = ProjectAccess.ManageableBy rule (Owner/Admin or Manager)
     // IsParentArchived = the team or its workspace is archived
     private sealed record ProjectManagementState(
+        Guid WorkspaceId,
         bool CanSee,
         bool CanManage,
         bool IsProjectArchived,
