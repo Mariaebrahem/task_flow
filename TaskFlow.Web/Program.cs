@@ -12,6 +12,7 @@ using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 using TaskFlow.Services.Tasks.Assignments;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Notifications;
 
 namespace TaskFlow.Web
 {
@@ -43,6 +44,8 @@ namespace TaskFlow.Web
             // Add services for Activity Log
             builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
             //////////////////////////
+            builder.Services.AddScoped<INotificationService, NotificationService>();
+            /////////////////////////
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();
            

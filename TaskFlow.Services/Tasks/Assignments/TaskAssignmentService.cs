@@ -4,6 +4,7 @@ using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Tasks.Assignments.Models;
 
@@ -218,11 +219,29 @@ public class TaskAssignmentService : ITaskAssignmentService
             }
         }
 
+        // Notify only the people who were newly added, never the actor.
+        foreach (var added in newAssignees)
+        {
+            if (added.UserId == userId)
+            {
+                continue;
+            }
+
+            _context.AddNotification(
+                userId: added.UserId,
+                type: NotificationType.Assignment,
+                title: "New task assigned",
+                message: $"You were assigned to \"{task.Title}\".",
+                relatedEntityType: ActivityEntityTypes.Task,
+                relatedEntityId: task.Id,
+                actionUrl: $"/Task/Details/{task.Id}");
+        }
+
         await _context.SaveChangesAsync();
 
         return true;
     }
-
+    
     // Matches how ActivityLogService names the actor: "First Last", then
     // UserName, then Email, then the raw id as a last resort.
     private static string DisplayName(
