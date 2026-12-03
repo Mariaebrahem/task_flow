@@ -2,7 +2,6 @@
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Activity.Models;
-using TaskFlow.Services.Activity.Models;
 using TaskFlow.Services.Projects;
 
 namespace TaskFlow.Services.Activity;
