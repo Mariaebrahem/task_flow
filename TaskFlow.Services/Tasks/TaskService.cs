@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Tasks.Models;
 using TaskEntity = TaskFlow.Data.Entities.Task;
@@ -362,6 +363,22 @@ public sealed class TaskService : ITaskService
                 "You have view-only access to this project, so you cannot add tasks to it.");
         }
 
+        var activityScope = await _dbContext.BoardColumns
+            .AsNoTracking()
+            .Where(column => column.Id == boardColumnId)
+            .Select(column => new
+            {
+                WorkspaceId = column.Board.Project.Team.WorkspaceId,
+                ProjectId = column.Board.ProjectId
+            })
+            .SingleOrDefaultAsync();
+
+        if (activityScope is null)
+        {
+            return TaskCreationResult.Failure(
+                "The column could not be found or you do not have access to it.");
+        }
+
         var nextPosition = await _dbContext.Tasks
             .Where(task => task.BoardColumnId == boardColumnId)
             .Select(task => (int?)task.Position)
@@ -385,6 +402,15 @@ public sealed class TaskService : ITaskService
         };
 
         _dbContext.Tasks.Add(task);
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: activityScope.WorkspaceId,
+            projectId: activityScope.ProjectId,
+            entityType: ActivityEntityTypes.Task,
+            entityId: task.Id,
+            actionType: ActivityActionType.Created,
+            description: $"Task \"{task.Title}\" was created.");
 
         try
         {
@@ -420,12 +446,14 @@ public sealed class TaskService : ITaskService
         }
 
         var task = await _dbContext.Tasks
-            .Include(task => task.BoardColumn)
-                .ThenInclude(column => column.Board)
-            .SingleOrDefaultAsync(task =>
-                task.Id == taskId &&
-                !task.IsArchived &&
-                !task.BoardColumn.Board.IsArchived);
+           .Include(task => task.BoardColumn)
+               .ThenInclude(column => column.Board)
+                   .ThenInclude(board => board.Project)
+                       .ThenInclude(project => project.Team)
+           .SingleOrDefaultAsync(task =>
+               task.Id == taskId &&
+               !task.IsArchived &&
+               !task.BoardColumn.Board.IsArchived);
 
         if (task is null)
         {
@@ -435,6 +463,7 @@ public sealed class TaskService : ITaskService
         // A task the user cannot read is reported as not found, so its
         // existence is not revealed to people outside the project.
         var projectId = task.BoardColumn.Board.ProjectId;
+        var workspaceId = task.BoardColumn.Board.Project.Team.WorkspaceId;
 
         if (!await GetAccessibleProjects(userId)
                 .AnyAsync(project => project.Id == projectId))
@@ -471,6 +500,15 @@ public sealed class TaskService : ITaskService
         task.EstimatedMinutes = estimatedMinutes;
         task.UpdatedAt = DateTime.UtcNow;
 
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspaceId,
+            projectId: projectId,
+            entityType: ActivityEntityTypes.Task,
+            entityId: task.Id,
+            actionType: ActivityActionType.Updated,
+            description: $"Task \"{task.Title}\" was updated.");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -500,6 +538,8 @@ public sealed class TaskService : ITaskService
         var task = await _dbContext.Tasks
             .Include(task => task.BoardColumn)
                 .ThenInclude(column => column.Board)
+                    .ThenInclude(board => board.Project)
+                        .ThenInclude(project => project.Team)
             .SingleOrDefaultAsync(task =>
                 task.Id == taskId &&
                 !task.IsArchived &&
@@ -511,8 +551,20 @@ public sealed class TaskService : ITaskService
             return false;
         }
 
+        var projectId = task.BoardColumn.Board.ProjectId;
+        var workspaceId = task.BoardColumn.Board.Project.Team.WorkspaceId;
+
         task.IsArchived = true;
         task.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspaceId,
+            projectId: projectId,
+            entityType: ActivityEntityTypes.Task,
+            entityId: task.Id,
+            actionType: ActivityActionType.Archived,
+            description: $"Task \"{task.Title}\" was archived.");
 
         try
         {
@@ -542,6 +594,8 @@ public sealed class TaskService : ITaskService
         var task = await _dbContext.Tasks
             .Include(task => task.BoardColumn)
                 .ThenInclude(column => column.Board)
+                    .ThenInclude(board => board.Project)
+                        .ThenInclude(project => project.Team)
             .SingleOrDefaultAsync(task =>
                 task.Id == taskId);
 
@@ -550,6 +604,18 @@ public sealed class TaskService : ITaskService
         {
             return false;
         }
+
+        var projectId = task.BoardColumn.Board.ProjectId;
+        var workspaceId = task.BoardColumn.Board.Project.Team.WorkspaceId;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspaceId,
+            projectId: projectId,
+            entityType: ActivityEntityTypes.Task,
+            entityId: task.Id,
+            actionType: ActivityActionType.Deleted,
+            description: $"Task \"{task.Title}\" was deleted.");
 
         _dbContext.Tasks.Remove(task);
 

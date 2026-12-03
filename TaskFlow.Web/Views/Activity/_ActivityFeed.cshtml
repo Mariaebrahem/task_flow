@@ -1,0 +1,57 @@
+﻿@using TaskFlow.Data.Enums
+@using TaskFlow.Services.Activity.Models
+@model IReadOnlyList<ActivityLogItem>
+
+@{
+    string IconFor(ActivityActionType action) => action switch
+    {
+        ActivityActionType.Created => "bi-plus-circle",
+        ActivityActionType.Updated => "bi-pencil",
+        ActivityActionType.Deleted => "bi-trash",
+        ActivityActionType.Archived => "bi-archive",
+        ActivityActionType.Restored => "bi-arrow-counterclockwise",
+        ActivityActionType.Assigned => "bi-person-check",
+        ActivityActionType.Commented => "bi-chat-left-text",
+        ActivityActionType.Moved => "bi-arrow-left-right",
+        ActivityActionType.Completed => "bi-check2-circle",
+        _ => "bi-clock-history"
+    };
+}
+
+@if (Model.Count == 0)
+{
+    <div class="text-center py-5">
+        <i class="bi bi-clock-history display-5 text-muted"></i>
+        <p class="text-muted mt-3 mb-0">No activity has been recorded yet.</p>
+    </div>
+}
+else
+{
+    <ul class="list-group list-group-flush">
+        @foreach (var item in Model)
+        {
+            <li class="list-group-item d-flex gap-3 py-3">
+                <div class="flex-shrink-0">
+                    <span class="badge rounded-pill text-bg-light border fs-6">
+                        <i class="bi @IconFor(item.ActionType)"></i>
+                    </span>
+                </div>
+
+                <div class="flex-grow-1">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <span class="fw-semibold">@item.ActorName</span>
+                        <small class="text-muted">
+                            @item.CreatedAt.ToLocalTime().ToString("g")
+                        </small>
+                    </div>
+
+                    <div>@item.Description</div>
+
+                    <small class="text-muted">
+                        <span class="badge text-bg-light border">@item.EntityType</span>
+                    </small>
+                </div>
+            </li>
+        }
+    </ul>
+}

@@ -1,0 +1,26 @@
+﻿@model TaskFlow.Web.Models.ActivityFeedViewModel
+@{
+    ViewData["Title"] = "Activity";
+}
+
+<div class="mb-4">
+    @await Component.InvokeAsync("Breadcrumbs", new { workspaceId = Model.WorkspaceId, current = "Activity" })
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <h1 class="h2 mb-1">@Model.Title</h1>
+            <p class="text-muted mb-0">Workspace-wide changes, newest first.</p>
+        </div>
+
+        <a asp-controller="Workspace"
+           asp-action="Details"
+           asp-route-id="@Model.WorkspaceId"
+           class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back to workspace
+        </a>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <partial name="_ActivityFeed" model="Model.Items" />
+</div>
