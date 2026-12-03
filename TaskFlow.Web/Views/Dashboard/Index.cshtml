@@ -1,0 +1,211 @@
+﻿@model TaskFlow.Web.Models.DashboardViewModel
+@using TaskFlow.Data.Enums
+@{
+    ViewData["Title"] = "Dashboard";
+
+    string PriorityBadge(TaskPriority priority) => priority switch
+    {
+        TaskPriority.Critical => "text-bg-danger",
+        TaskPriority.High => "text-bg-warning",
+        TaskPriority.Medium => "text-bg-info",
+        _ => "text-bg-secondary"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h2 mb-1">Dashboard</h1>
+        <p class="text-muted mb-0">Everything assigned to you and where each project stands.</p>
+    </div>
+
+    <a asp-controller="Project" asp-action="MyProjects" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-folder2-open me-1"></i>All my projects
+    </a>
+</div>
+
+@{
+    var summary = Model.Summary;
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Projects</div>
+                <div class="h3 mb-0">@summary.ActiveProjects</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Open tasks</div>
+                <div class="h3 mb-0">@summary.OpenTasks</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 shadow-sm @(summary.OverdueTasks > 0 ? "border-danger" : "")">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Overdue</div>
+                <div class="h3 mb-0 @(summary.OverdueTasks > 0 ? "text-danger" : "")">
+                    @summary.OverdueTasks
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Due today</div>
+                <div class="h3 mb-0">@summary.DueTodayTasks</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Completed</div>
+                <div class="h3 mb-0">@summary.CompletedTasks</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Unread</div>
+                <div class="h3 mb-0">@summary.UnreadNotifications</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">My tasks</span>
+                <span class="small text-muted">@Model.MyTasks.Count open</span>
+            </div>
+
+            @if (Model.MyTasks.Count == 0)
+            {
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-check2-circle display-5 text-muted"></i>
+                    <p class="text-muted mt-3 mb-0">Nothing is assigned to you right now.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Task</th>
+                                <th>Project</th>
+                                <th>Column</th>
+                                <th>Priority</th>
+                                <th>Due</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var task in Model.MyTasks)
+                            {
+                                <tr>
+                                    <td>
+                                        <a asp-controller="Task"
+                                           asp-action="Details"
+                                           asp-route-id="@task.TaskId"
+                                           class="text-decoration-none">
+                                            @task.Title
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <div>@task.ProjectName</div>
+                                        <small class="text-muted">@task.BoardName</small>
+                                    </td>
+                                    <td>@task.ColumnName</td>
+                                    <td>
+                                        <span class="badge @PriorityBadge(task.Priority)">
+                                            @task.Priority
+                                        </span>
+                                    </td>
+                                    <td class="@(task.IsOverdue ? "text-danger fw-semibold" : "")">
+                                        @(task.DueDate.HasValue
+                                            ? task.DueDate.Value.ToString("d")
+                                            : "—")
+
+                                        @if (task.IsOverdue)
+                                        {
+                                            <span class="badge text-bg-danger ms-1">Overdue</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Project progress</div>
+
+            @if (Model.Projects.Count == 0)
+            {
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-folder-x display-5 text-muted"></i>
+                    <p class="text-muted mt-3 mb-0">No projects you can open yet.</p>
+                </div>
+            }
+            else
+            {
+                <div class="card-body">
+                    @foreach (var project in Model.Projects)
+                    {
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                <div>
+                                    <a asp-controller="Project"
+                                       asp-action="Details"
+                                       asp-route-id="@project.ProjectId"
+                                       class="fw-semibold text-decoration-none">
+                                        @project.ProjectName
+                                    </a>
+                                    <span class="badge text-bg-light border ms-1">@project.Status</span>
+                                    <div class="small text-muted">@project.TeamName</div>
+                                </div>
+
+                                <div class="text-end small">
+                                    <div>@project.CompletedTasks / @project.TotalTasks</div>
+                                    @if (project.OverdueTasks > 0)
+                                    {
+                                        <div class="text-danger">@project.OverdueTasks overdue</div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="progress"
+                                 role="progressbar"
+                                 aria-label="@project.ProjectName completion"
+                                 aria-valuenow="@project.CompletionPercent"
+                                 aria-valuemin="0"
+                                 aria-valuemax="100"
+                                 style="height: 8px;">
+                                <div class="progress-bar"
+                                     style="width: @(project.CompletionPercent)%;"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

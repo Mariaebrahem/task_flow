@@ -12,6 +12,7 @@ using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 using TaskFlow.Services.Tasks.Assignments;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Dashboard;
 using TaskFlow.Services.Notifications;
 
 namespace TaskFlow.Web
@@ -46,6 +47,8 @@ namespace TaskFlow.Web
             //////////////////////////
             builder.Services.AddScoped<INotificationService, NotificationService>();
             /////////////////////////
+            builder.Services.AddScoped<IDashboardService, DashboardService>();
+            ///////////////////////////////////
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();
            
