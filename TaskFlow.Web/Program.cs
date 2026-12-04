@@ -14,6 +14,8 @@ using TaskFlow.Services.Tasks.Assignments;
 using TaskFlow.Services.Activity;
 using TaskFlow.Services.Dashboard;
 using TaskFlow.Services.Notifications;
+using TaskFlow.Web.Hubs;
+using TaskFlow.Web.Notifications;
 
 namespace TaskFlow.Web
 {
@@ -55,11 +57,21 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<IBoardService, BoardService>();
             builder.Services.AddScoped<ITaskService, TaskService>();
            builder.Services.AddScoped<ITaskAssignmentService,TaskAssignmentService>();
+
+            // Real-time notifications: the hub is addressed by user id and
+            // the interceptor pushes newly added Notification rows to that
+            // user's open connections after a successful save.
+            builder.Services.AddSignalR();
+            builder.Services.AddScoped<NotificationBroadcastInterceptor>();
+
             // Database Configuration
-            builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(
-                    builder.Configuration.GetConnectionString("DefaultConnection")
-                ));
+            builder.Services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
+                options
+                    .UseSqlServer(
+                        builder.Configuration.GetConnectionString("DefaultConnection")
+                    )
+                    .AddInterceptors(
+                        serviceProvider.GetRequiredService<NotificationBroadcastInterceptor>()));
 
             // ASP.NET Core Identity Configuration
             builder.Services
@@ -110,6 +122,8 @@ namespace TaskFlow.Web
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
+
+            app.MapHub<NotificationHub>("/hubs/notifications");
 
             app.Run();
         }
