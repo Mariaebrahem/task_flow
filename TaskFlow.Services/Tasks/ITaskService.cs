@@ -46,7 +46,8 @@ public interface ITaskService
         TaskPriority priority,
         DateTime? startDate,
         DateTime? dueDate,
-        int? estimatedMinutes);
+        int? estimatedMinutes,
+        byte[]? rowVersion = null);
 
     // Task deletion and archiving
     Task<bool> ArchiveTaskAsync(

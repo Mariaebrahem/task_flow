@@ -1,5 +1,4 @@
-﻿
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskFlow.Services.Tasks;
 using TaskFlow.Services.Tasks.Models;
@@ -35,7 +34,6 @@ public class TaskController : Controller
         ISubtaskService subtaskService,
         ILabelService labelService,
         ITimeTrackingService timeService)
-
     {
         _taskService = taskService;
         _taskAssignmentService = taskAssignmentService;
@@ -205,7 +203,8 @@ public class TaskController : Controller
             Priority = task.Priority,
             StartDate = task.StartDate,
             DueDate = task.DueDate,
-            EstimatedMinutes = task.EstimatedMinutes
+            EstimatedMinutes = task.EstimatedMinutes,
+            RowVersionBase64 = Convert.ToBase64String(task.RowVersion)
         };
 
         return View(model);
@@ -224,6 +223,22 @@ public class TaskController : Controller
         if (string.IsNullOrEmpty(userId))
             return Challenge();
 
+        byte[]? rowVersion = null;
+        if (!string.IsNullOrWhiteSpace(model.RowVersionBase64))
+        {
+            try
+            {
+                rowVersion = Convert.FromBase64String(model.RowVersionBase64);
+            }
+            catch (FormatException)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Invalid form state. Please refresh the page and try again.");
+                return View(model);
+            }
+        }
+
         var result = await _taskService.UpdateTaskAsync(
             model.Id,
             userId,
@@ -232,7 +247,8 @@ public class TaskController : Controller
             model.Priority,
             model.StartDate,
             model.DueDate,
-            model.EstimatedMinutes
+            model.EstimatedMinutes,
+            rowVersion
         );
 
         if (!result.Succeeded)
@@ -307,7 +323,6 @@ public class TaskController : Controller
             new { id = task.BoardId }
         );
     }
-
 
     // POST: /Task/Delete/{id}
     [HttpPost]
@@ -390,4 +405,3 @@ public class TaskController : Controller
         );
     }
 }
-

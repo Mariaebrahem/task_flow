@@ -21,6 +21,8 @@ public class EditTaskViewModel
 
     public DateTime? StartDate { get; set; }
 
+    public string? RowVersionBase64 { get; set; }
+
     public DateTime? DueDate { get; set; }
 
     [Range(1, int.MaxValue)]

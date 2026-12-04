@@ -39,6 +39,7 @@ public class TaskDetails
     public string ColumnName { get; set; } = string.Empty;
 
     public bool IsCompleted { get; set; }
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     // Whether the current user may edit, archive or delete this task.
     public bool CanEdit { get; set; }
