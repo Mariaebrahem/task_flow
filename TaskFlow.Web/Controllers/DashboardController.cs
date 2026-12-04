@@ -38,4 +38,26 @@ public class DashboardController : Controller
             Projects = projects
         });
     }
+
+    // GET: /Dashboard/ProjectReport/{id}
+    public async Task<IActionResult> ProjectReport(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Challenge();
+        }
+
+        var report = await _dashboardService.GetProjectReportAsync(id, userId);
+
+        // Missing, archived and unreadable projects are indistinguishable
+        // from the outside.
+        if (report is null)
+        {
+            return NotFound();
+        }
+
+        return View(report);
+    }
 }

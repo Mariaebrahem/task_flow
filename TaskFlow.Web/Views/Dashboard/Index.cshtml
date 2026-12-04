@@ -189,6 +189,14 @@
                                     {
                                         <div class="text-danger">@project.OverdueTasks overdue</div>
                                     }
+                                    <div class="mt-1">
+                                        <a asp-controller="Dashboard"
+                                           asp-action="ProjectReport"
+                                           asp-route-id="@project.ProjectId"
+                                           class="text-decoration-none">
+                                            Report
+                                        </a>
+                                    </div>
                                 </div>
                             </div>
 
