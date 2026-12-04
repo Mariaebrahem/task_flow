@@ -2,6 +2,8 @@
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
+using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Projects;
 
 namespace TaskFlow.Services.Tasks.Comments;
@@ -12,7 +14,6 @@ public sealed class TaskCommentService : ITaskCommentService
     private const int MaxContentLength = 5000;
     private const int MaxMentions = 20;
 
-    // "@" followed by an email address, for example @maria@example.com
     private static readonly Regex MentionPattern = new(
         @"@([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})",
         RegexOptions.Compiled);
@@ -23,10 +24,6 @@ public sealed class TaskCommentService : ITaskCommentService
     {
         _dbContext = dbContext;
     }
-
-    // ---------------------------------------------------------
-    // Permissions (built on ProjectAccess, same shape as TaskService)
-    // ---------------------------------------------------------
 
     private readonly record struct ProjectPermissions(
         bool CanRead, bool CanWrite, bool CanManage);
@@ -48,7 +45,11 @@ public sealed class TaskCommentService : ITaskCommentService
         return new(canRead, false, false);
     }
 
-    private sealed record TaskInfo(Guid ProjectId, bool IsArchived);
+    private sealed record TaskInfo(
+        Guid WorkspaceId,
+        Guid ProjectId,
+        string Title,
+        bool IsArchived);
 
     private async Task<TaskInfo?> GetTaskInfoAsync(Guid taskId)
     {
@@ -56,13 +57,12 @@ public sealed class TaskCommentService : ITaskCommentService
             .AsNoTracking()
             .Where(t => t.Id == taskId && !t.BoardColumn.Board.IsArchived)
             .Select(t => new TaskInfo(
-                t.BoardColumn.Board.ProjectId, t.IsArchived))
+                t.BoardColumn.Board.Project.Team.WorkspaceId,
+                t.BoardColumn.Board.ProjectId,
+                t.Title,
+                t.IsArchived))
             .SingleOrDefaultAsync();
     }
-
-    // ---------------------------------------------------------
-    // Read
-    // ---------------------------------------------------------
 
     public async Task<TaskCommentList?> GetCommentsAsync(
         Guid taskId, string userId, int page = 1)
@@ -84,7 +84,6 @@ public sealed class TaskCommentService : ITaskCommentService
 
         var total = await query.CountAsync();
 
-        // Newest N comments, shown oldest first.
         var items = await query
             .OrderByDescending(c => c.CreatedAt)
             .Take(PageSize * page)
@@ -125,10 +124,6 @@ public sealed class TaskCommentService : ITaskCommentService
             CanComment = canWrite
         };
     }
-
-    // ---------------------------------------------------------
-    // Add
-    // ---------------------------------------------------------
 
     public async Task<TaskCommentResult> AddCommentAsync(
         Guid taskId, string userId, string content, Guid? parentCommentId)
@@ -195,6 +190,15 @@ public sealed class TaskCommentService : ITaskCommentService
 
         _dbContext.TaskComments.Add(comment);
 
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: info.WorkspaceId,
+            projectId: info.ProjectId,
+            entityType: ActivityEntityTypes.Task,
+            entityId: taskId,
+            actionType: ActivityActionType.Commented,
+            description: $"Comment added on task \"{info.Title}\".");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -206,10 +210,6 @@ public sealed class TaskCommentService : ITaskCommentService
                 "The comment could not be saved. Please try again.");
         }
     }
-
-    // ---------------------------------------------------------
-    // Update (author only)
-    // ---------------------------------------------------------
 
     public async Task<TaskCommentResult> UpdateCommentAsync(
         Guid taskId, Guid commentId, string userId, string content)
@@ -250,7 +250,6 @@ public sealed class TaskCommentService : ITaskCommentService
         comment.Content = trimmed;
         comment.UpdatedAt = DateTime.UtcNow;
 
-        // Editing recomputes the mentions.
         _dbContext.TaskCommentMentions.RemoveRange(comment.Mentions);
 
         foreach (var mentionedId in await ResolveMentionsAsync(
@@ -274,10 +273,6 @@ public sealed class TaskCommentService : ITaskCommentService
                 "The comment could not be saved. Please try again.");
         }
     }
-
-    // ---------------------------------------------------------
-    // Delete (soft): the author or a Manager
-    // ---------------------------------------------------------
 
     public async Task<TaskCommentResult> DeleteCommentAsync(
         Guid taskId, Guid commentId, string userId)
@@ -325,10 +320,6 @@ public sealed class TaskCommentService : ITaskCommentService
         }
     }
 
-    // ---------------------------------------------------------
-    // Helpers
-    // ---------------------------------------------------------
-
     private static string? ValidateContent(string? content, out string trimmed)
     {
         trimmed = content?.Trim() ?? string.Empty;
@@ -339,8 +330,6 @@ public sealed class TaskCommentService : ITaskCommentService
         return null;
     }
 
-    // Emails after "@" that belong to active users who can read the project.
-    // Unknown, duplicate, inactive and no-access mentions are ignored.
     private async Task<List<string>> ResolveMentionsAsync(
         string content, Guid projectId)
     {

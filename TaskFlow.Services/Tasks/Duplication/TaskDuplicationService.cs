@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
+using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Projects;
 using TaskEntity = TaskFlow.Data.Entities.Task;
 
@@ -30,7 +32,10 @@ public sealed class TaskDuplicationService : ITaskDuplicationService
             .Select(t => new
             {
                 t.BoardColumnId,
+                ColumnName = t.BoardColumn.Name,
+                ColumnWipLimit = t.BoardColumn.WipLimit,
                 ProjectId = t.BoardColumn.Board.ProjectId,
+                WorkspaceId = t.BoardColumn.Board.Project.Team.WorkspaceId,
                 t.Title,
                 t.Description,
                 t.Priority,
@@ -84,6 +89,18 @@ public sealed class TaskDuplicationService : ITaskDuplicationService
 
         try
         {
+            if (source.ColumnWipLimit.HasValue)
+            {
+                var activeCount = await _dbContext.Tasks
+                    .CountAsync(t => t.BoardColumnId == source.BoardColumnId && !t.IsArchived);
+
+                if (activeCount >= source.ColumnWipLimit.Value)
+                {
+                    return TaskDuplicationResult.Forbidden(
+                        $"The \"{source.ColumnName}\" column has reached its WIP limit of {source.ColumnWipLimit.Value}.");
+                }
+            }
+
             var next = await _dbContext.Tasks
                 .Where(t => t.BoardColumnId == source.BoardColumnId)
                 .Select(t => (int?)t.Position)
@@ -151,6 +168,15 @@ public sealed class TaskDuplicationService : ITaskDuplicationService
                     CreatedAt = now
                 });
             }
+
+            _dbContext.LogActivity(
+                actorUserId: userId,
+                workspaceId: source.WorkspaceId,
+                projectId: source.ProjectId,
+                entityType: ActivityEntityTypes.Task,
+                entityId: copy.Id,
+                actionType: ActivityActionType.Created,
+                description: $"Task \"{copy.Title}\" was created (duplicated from \"{source.Title}\").");
 
             await _dbContext.SaveChangesAsync();
 

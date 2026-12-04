@@ -1,4 +1,4 @@
-﻿
+﻿using System.ComponentModel.DataAnnotations;
 using TaskFlow.Data.Enums;
 
 namespace TaskFlow.Data.Entities;
@@ -37,6 +37,9 @@ public class Task
     public DateTime? CompletedAt { get; set; }
 
     public bool IsArchived { get; set; } = false;
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     // Navigation Properties
     public BoardColumn BoardColumn { get; set; } = null!;
