@@ -1,67 +1,149 @@
-﻿@{
+@{
     ViewData["Title"] = "Home";
-    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    var sampleTrail = new TaskFlow.Web.ViewComponents.BreadcrumbItem[]
+    {
+        new("Home", "#hero"),
+        new("Sample board", null, true)
+    };
+    var workspaceList = Url.Action("Index", "Workspace");
+    var projectList = Url.Action("MyProjects", "Project");
+    var teamPicker = Url.Action("Index", "Workspace", new { browse = "teams" });
+    var boardPicker = Url.Action("MyProjects", "Project", new { browse = "boards" });
+    var taskPicker = Url.Action("MyProjects", "Project", new { browse = "tasks" });
+    var workSteps = new[]
+    {
+        (Name: "Workspace", Icon: "layers", Heading: "Gather your teams in a workspace.", Detail: "Open an existing workspace or create one. Each workspace has its own members and teams.", Action: "Open my workspaces", Href: workspaceList),
+        (Name: "Team", Icon: "people", Heading: "Find the people doing the work.", Detail: "Choose a workspace to see its teams. Open a team to find the projects it owns.", Action: "Find a team", Href: teamPicker),
+        (Name: "Project", Icon: "folder2-open", Heading: "Open the project your team is working on.", Detail: "Projects group related boards. My projects takes you straight to the projects you belong to.", Action: "Open my projects", Href: projectList),
+        (Name: "Board", Icon: "kanban", Heading: "See the work on a board.", Detail: "Choose a project, then open one of its boards to see its columns and task cards.", Action: "Find a board", Href: boardPicker),
+        (Name: "Column", Icon: "layout-three-columns", Heading: "Give each stage its own column.", Detail: "To Do, In Progress and Done are columns on a board. Open a board to see the cards at each stage.", Action: "Find a board", Href: boardPicker),
+        (Name: "Task", Icon: "card-checklist", Heading: "Add or find a task.", Detail: "Add a task from any column on your board. Open the project task list to search and filter across its boards.", Action: "Find project tasks", Href: taskPicker)
+    };
+    var sampleColumns = new[]
+    {
+        (Name: "To Do", Tasks: new[]
+        {
+            (Id: "TF–24", Title: "Review homepage", Description: "Check that a first-time visitor can tell what TaskFlow does and find the board from the homepage."),
+            (Id: "TF–25", Title: "Write launch copy", Description: "Draft the launch message with a clear description of TaskFlow and a link to the sample board.")
+        }),
+        (Name: "In Progress", Tasks: new[]
+        {
+            (Id: "TF–19", Title: "Polish sign-up", Description: "Review field labels and error messages, then check the registration form on a narrow screen."),
+            (Id: "TF–23", Title: "Check mobile navigation", Description: "Open the mobile menu and follow Home, Workflow, and the board link. Check that the menu closes after navigation.")
+        }),
+        (Name: "Done", Tasks: new[]
+        {
+            (Id: "TF–16", Title: "Approve palette", Description: "Review the cream, navy, and coral palette and confirm that text and controls remain legible.")
+        })
+    };
 }
-
-<section class="text-center py-5">
-    <h1 class="display-5 fw-bold mb-3">Organize work. Track progress. Ship together.</h1>
-
-    <p class="lead text-muted col-lg-8 mx-auto mb-4">
-        TaskFlow brings your workspaces, teams, projects and Kanban boards into one place,
-        with clear roles so everyone sees and does what they should.
-    </p>
-
-    @if (isSignedIn)
-    {
-        <a asp-controller="Workspace" asp-action="Index" class="btn btn-primary btn-lg me-2">
-            <i class="bi bi-grid"></i> My Workspaces
-        </a>
-        <a asp-controller="Project" asp-action="MyProjects" class="btn btn-outline-secondary btn-lg">
-            <i class="bi bi-folder2-open"></i> My Projects
-        </a>
-    }
-    else
-    {
-        <a asp-controller="Account" asp-action="Register" class="btn btn-primary btn-lg me-2">
-            Create an account
-        </a>
-        <a asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary btn-lg">
-            Log in
-        </a>
-    }
-</section>
-
-<section class="row g-4 pb-5">
-    <div class="col-12 col-md-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body">
-                <h2 class="h5"><i class="bi bi-diagram-3 text-primary"></i> Workspaces and teams</h2>
-                <p class="text-muted mb-0">
-                    Group people into workspaces and teams, and keep each team's projects together.
-                </p>
+<div class="landing">
+    <section id="hero" class="hero" aria-labelledby="home-title">
+      <div class="ribbed-glass" aria-hidden="true">@for (var bubble = 0; bubble < 10; bubble++) { <span></span> }</div>
+      <div class="intro">
+        <h1 id="home-title" tabindex="-1">See the work.<em>Move it forward.</em></h1>
+        <p>Give every task a home, an owner, and a next step. Bring your team’s work together on one board.</p>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a class="primary" href="@workspaceList">Open my workspaces <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
+            <a class="hero-secondary" href="@projectList">My projects</a>
+        }
+        else
+        {
+            <a class="primary" asp-controller="Account" asp-action="Register">Get started <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
+            <a class="hero-secondary" href="#work-map">See how it works</a>
+        }
+      </div>
+      <div class="character"><img src="~/brand/taskflow-character.webp" asp-append-version="true" width="1254" height="1254" alt="A little folded task card waving hello." fetchpriority="high"></div>
+    </section>
+    <section id="workflow" class="workflow" aria-labelledby="workflow-title">
+      <h2 id="workflow-title" tabindex="-1">Find your way around.</h2>
+      <div class="workspace-shortcuts">
+        <a href="@Url.Action("Index", "Workspace")"><i class="bi bi-people"></i><strong>Workspaces &amp; teams</strong><span>Open a workspace to manage its teams and members.</span></a>
+        <a href="@Url.Action("MyProjects", "Project")"><i class="bi bi-folder2-open"></i><strong>Projects &amp; boards</strong><span>Choose a project to open its boards and tasks.</span></a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a href="@boardPicker"><i class="bi bi-kanban" aria-hidden="true"></i><strong>My boards</strong><span>Choose a project to open a board and move its tasks.</span></a>
+        }
+        else
+        {
+            <a href="#board"><i class="bi bi-kanban" aria-hidden="true"></i><strong>Try a sample board</strong><span>Practice moving a card between stages.</span></a>
+        }
+      </div>
+    </section>
+    <section id="work-map" class="work-map" aria-labelledby="work-map-title">
+        <header>
+            <h2 id="work-map-title" tabindex="-1">From workspace to task.</h2>
+            <p>Choose a bubble to see where it belongs and how to get there.</p>
+        </header>
+        <fieldset class="work-map-track">
+            <legend class="visually-hidden">Explore the work hierarchy, from workspace to task</legend>
+            @foreach (var step in workSteps)
+            {
+                var stepId = $"map-{step.Name.ToLowerInvariant()}";
+                <input class="map-choice visually-hidden" type="radio" name="work-step" id="@stepId" aria-controls="@(stepId)-guide" checked="@(step.Name == "Workspace")" />
+                <label class="map-step" for="@stepId">
+                    <span class="map-bubble" aria-hidden="true"><i class="bi bi-@step.Icon"></i></span>
+                    <span>@step.Name</span>
+                </label>
+                <div class="map-guide" id="@(stepId)-guide" role="region" aria-labelledby="@(stepId)-heading">
+                    <div>
+                        <h3 id="@(stepId)-heading">@step.Heading</h3>
+                        <p>@step.Detail</p>
+                    </div>
+                    <a href="@step.Href">@step.Action <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
+                </div>
+            }
+        </fieldset>
+    </section>
+    <section id="board" class="board-page" hidden aria-labelledby="board-title">
+        <partial name="_BreadcrumbTrail" model="sampleTrail" />
+        <div class="board-frame">
+            <div class="board-heading">
+                <div>
+                    <h1 id="board-title" tabindex="-1">Sample board<span aria-hidden="true">.</span></h1>
+                    <p>Practice opening and moving cards here. Changes on this board reset when you reload.</p>
+                </div>
+            </div>
+            <div id="lanes" class="lanes">
+                @for (var index = 0; index < sampleColumns.Length; index++)
+                {
+                    var column = sampleColumns[index];
+                    <section class="lane" data-lane="@index" aria-labelledby="lane-@index">
+                        <div class="lane-heading">
+                            <h2 id="lane-@index">@column.Name</h2>
+                            <span class="count" aria-label="Task count">@column.Tasks.Length</span>
+                        </div>
+                        <div class="stack">
+                            @foreach (var task in column.Tasks)
+                            {
+                                <button type="button" class="task" data-task-description="@task.Description" aria-haspopup="dialog">
+                                    <small>@task.Id</small>
+                                    <strong>@task.Title</strong>
+                                </button>
+                            }
+                        </div>
+                    </section>
+                }
             </div>
         </div>
-    </div>
-
-    <div class="col-12 col-md-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body">
-                <h2 class="h5"><i class="bi bi-people text-primary"></i> Projects with roles</h2>
-                <p class="text-muted mb-0">
-                    Managers run the project, Members do the work and Viewers follow along.
-                </p>
+        <div id="announcement" role="status" aria-live="polite" class="sr"></div>
+        <dialog id="sample-task-details" class="sample-task-details" aria-labelledby="sample-task-title">
+            <form method="dialog">
+                <button type="submit" class="sample-task-close" aria-label="Close task details" autofocus>
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </form>
+            <div class="sample-task-meta">
+                <span data-task-reference></span>
+                <span data-task-status></span>
             </div>
-        </div>
-    </div>
-
-    <div class="col-12 col-md-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body">
-                <h2 class="h5"><i class="bi bi-kanban text-primary"></i> Boards and tasks</h2>
-                <p class="text-muted mb-0">
-                    Plan work on Kanban boards with your own columns, then create, edit and assign tasks.
-                </p>
-            </div>
-        </div>
-    </div>
-</section>
+            <h2 id="sample-task-title"></h2>
+            <p data-task-description></p>
+        </dialog>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/card-interaction.js" asp-append-version="true" defer></script>
+    <script src="~/js/landing.js" asp-append-version="true" defer></script>
+}

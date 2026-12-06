@@ -1,39 +1,51 @@
-﻿@model IReadOnlyList<TaskFlow.Services.Projects.Models.MyProjectItem>
+@model IReadOnlyList<TaskFlow.Services.Projects.Models.MyProjectItem>
 
 @{
-    ViewData["Title"] = "My Projects";
-
     var workspaceId = ViewData["WorkspaceId"] is Guid id ? id : (Guid?)null;
     var workspaceName = ViewData["WorkspaceName"] as string;
+    var browseBoards = Context.Request.Query["browse"] == "boards";
+    var browseTasks = Context.Request.Query["browse"] == "tasks";
+    var browseArchivedBoards = Context.Request.Query["browse"] == "board-archive";
+    ViewData["Title"] = browseArchivedBoards ? "Archived boards by project"
+        : browseBoards ? "Boards by project" : browseTasks ? "Tasks by project"
+        : workspaceId.HasValue ? $"Projects in {workspaceName}" : "My Projects";
+    var description = browseArchivedBoards ? "Choose a project to see its archived boards."
+        : browseBoards ? "Choose a project to open its boards."
+        : browseTasks ? "Choose a project to search and filter its tasks."
+        : "Open a project for its details and members, or go straight to its boards or task list.";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<header class="section-banner mb-4">
+    <partial name="_GlassOrnaments" />
     <div>
-        @if (workspaceId.HasValue)
+        <h1 class="h2 mb-1">@ViewData["Title"]</h1>
+        <p class="text-muted mb-0">@description</p>
+    </div>
+    <div class="section-actions">
+        @if (browseArchivedBoards)
         {
-            <a asp-controller="Workspace"
-               asp-action="Details"
-               asp-route-id="@workspaceId"
-               class="text-decoration-none">
-                &larr; @workspaceName
+            <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="boards" class="btn btn-outline-primary">Back to boards</a>
+        }
+        else if (browseBoards)
+        {
+            <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="board-archive" class="archive-entry">
+                <i class="bi bi-archive" aria-hidden="true"></i> Archived boards
             </a>
         }
-
-        <h1 class="h2 mb-1">
-            @(workspaceId.HasValue ? $"Projects in {workspaceName}" : "My Projects")
-        </h1>
-        <p class="text-muted mb-0">
-            @(workspaceId.HasValue
-                ? "Every project you can open in this workspace."
-                : "Every project you can open, across all your workspaces.")
-        </p>
+        else if (!browseTasks)
+        {
+            <a asp-action="ArchivedProjects" asp-route-workspaceId="@workspaceId" class="archive-entry">
+                <i class="bi bi-archive" aria-hidden="true"></i> Archived projects
+            </a>
+        }
+        @if (workspaceId.HasValue)
+        {
+            <a asp-controller="Workspace" asp-action="Details" asp-route-id="@workspaceId" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> @workspaceName
+            </a>
+        }
     </div>
-    <a asp-action="ArchivedProjects"
-       asp-route-workspaceId="@workspaceId"
-       class="btn btn-outline-secondary">
-        <i class="bi bi-archive me-1"></i>Archived projects
-    </a>
-</div>
+</header>
 
 @if (Model.Count == 0)
 {
@@ -41,59 +53,61 @@
         <div class="card-body text-center py-5">
             <h2 class="h4">No projects yet</h2>
             <p class="text-muted">
-                You are not part of any project yet. Create one from a team,
-                or ask a project manager to add you.
+                @(browseArchivedBoards
+                    ? "Board archives are available under active projects you can open."
+                    : "Open a team to create a project, or ask a project manager to add you.")
             </p>
-            <a asp-controller="Workspace" asp-action="Index" class="btn btn-primary">
-                Go to My Workspaces
-            </a>
+            @if (!browseArchivedBoards)
+            {
+                <a asp-controller="Workspace" asp-action="Index" class="btn btn-primary">Go to My Workspaces</a>
+            }
         </div>
     </div>
 }
 else
 {
-    <div class="card shadow-sm">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col">Project</th>
-                        <th scope="col">Team</th>
-                        <th scope="col">Workspace</th>
-                        <th scope="col">Your role</th>
-                        <th scope="col">Status</th>
-                        <th scope="col"><span class="visually-hidden">Actions</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var project in Model)
-                    {
-                        <tr>
-                            <td class="fw-semibold">@project.Name</td>
-                            <td>@project.TeamName</td>
-                            <td>@project.WorkspaceName</td>
-                            <td>
-                                @if (project.CurrentUserRole is not null)
-                                {
-                                    <span class="badge text-bg-primary">@project.CurrentUserRole</span>
-                                }
-                                else
-                                {
-                                    <span class="badge text-bg-success">Workspace Admin</span>
-                                }
-                            </td>
-                            <td><span class="badge text-bg-secondary">@project.Status</span></td>
-                            <td class="text-end">
-                                <a asp-action="Details"
-                                   asp-route-id="@project.Id"
-                                   class="btn btn-outline-primary btn-sm">
-                                    Open
+    <div class="row g-3">
+        @foreach (var project in Model)
+        {
+            <div class="col-12 col-md-6 col-xl-4">
+                <article class="card glass-card project-preview h-100">
+                    <div class="card-body d-flex flex-column gap-3">
+                        <div>
+                            <h2 class="h5 mb-2">@project.Name</h2>
+                            <p class="text-muted small mb-0">@project.WorkspaceName <span aria-hidden="true">›</span> @project.TeamName</p>
+                        </div>
+                        @if (!browseArchivedBoards)
+                        {
+                            <dl class="project-meta">
+                                <div><dt>Status</dt><dd>@project.Status</dd></div>
+                                <div><dt>Your role</dt><dd>@(project.CurrentUserRole?.ToString() ?? "Workspace admin")</dd></div>
+                            </dl>
+                        }
+                        <div class="d-flex flex-wrap gap-2 mt-auto">
+                            @if (browseArchivedBoards)
+                            {
+                                <a asp-controller="Board" asp-action="Archived" asp-route-projectId="@project.Id" asp-route-teamId="@project.TeamId" class="btn btn-primary">
+                                    <i class="bi bi-archive" aria-hidden="true"></i> Archived boards
                                 </a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                            }
+                            else if (browseTasks)
+                            {
+                                <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-primary">All tasks</a>
+                            }
+                            else
+                            {
+                                @if (!browseBoards)
+                                {
+                                    <a asp-action="Details" asp-route-id="@project.Id" class="btn btn-outline-primary">Open project</a>
+                                    <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-outline-secondary">All tasks</a>
+                                }
+                                <a asp-controller="Board" asp-action="Index" asp-route-projectId="@project.Id"
+                                   asp-route-teamId="@project.TeamId" class="btn btn-primary">Open boards</a>
+                            }
+                        </div>
+                    </div>
+                </article>
+            </div>
+        }
     </div>
 }

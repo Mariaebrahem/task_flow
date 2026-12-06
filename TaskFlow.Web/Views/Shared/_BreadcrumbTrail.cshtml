@@ -1,0 +1,94 @@
+@model IReadOnlyList<TaskFlow.Web.ViewComponents.BreadcrumbItem>
+
+@{
+    var parent = Model.LastOrDefault(crumb => !crumb.IsCurrent && crumb.Url is not null);
+    var current = Model.LastOrDefault(crumb => crumb.IsCurrent);
+    var showParent = parent is not null && Model.Count > 2;
+    var currentIcon = ViewContext.RouteData.Values["controller"]?.ToString() switch
+    {
+        "Workspace" => "bi-grid-1x2",
+        "Team" => "bi-people",
+        "Project" => "bi-folder2-open",
+        "Board" or "Home" => "bi-kanban",
+        "Task" => "bi-card-checklist",
+        _ => "bi-file-earmark"
+    };
+
+    void RenderCurrent(string text)
+    {
+        <span class="page-trail-current" aria-current="page">
+            <i class="bi @currentIcon" aria-hidden="true"></i>
+            <span>@text</span>
+        </span>
+    }
+
+    void RenderTrail(bool includeCurrent = true)
+    {
+        <ol class="page-trail-list" role="list">
+            @for (var index = 0; index < Model.Count; index++)
+            {
+                var crumb = Model[index];
+                if (crumb.IsCurrent && !includeCurrent)
+                {
+                    continue;
+                }
+                <li>
+                    @if (index > 0)
+                    {
+                        <i class="bi bi-chevron-right page-trail-separator" aria-hidden="true"></i>
+                    }
+                    @if (crumb.IsCurrent)
+                    {
+                        RenderCurrent(crumb.Text);
+                    }
+                    else if (crumb.Url is not null)
+                    {
+                        <a class="page-trail-link" href="@crumb.Url">
+                            @if (index == 0)
+                            {
+                                <i class="bi @(showParent ? "bi-layers" : "bi-arrow-left")" aria-hidden="true"></i>
+                            }
+                            <span>@crumb.Text</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="page-trail-ancestor">@crumb.Text</span>
+                    }
+                </li>
+            }
+        </ol>
+    }
+}
+
+<nav class="page-trail" aria-label="Breadcrumb">
+    <div class="page-trail-frame">
+        @if (showParent && parent is not null)
+        {
+            <a class="page-trail-back" href="@parent.Url">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span>Back to @parent.Text</span>
+            </a>
+        }
+        @if (Model.Count > 3 && showParent && current is not null)
+        {
+            <div class="page-trail-wide">
+                @{ RenderTrail(); }
+            </div>
+            <div class="page-trail-compact">
+                @{ RenderCurrent(current.Text); }
+                <details>
+                    <summary>
+                        <span>Full path</span>
+                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </summary>
+                    @{ RenderTrail(includeCurrent: false); }
+                </details>
+            </div>
+        }
+        else
+        {
+            RenderTrail();
+        }
+    </div>
+</nav>

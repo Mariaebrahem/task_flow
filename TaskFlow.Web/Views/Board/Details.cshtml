@@ -2,6 +2,7 @@
 
 @{
     ViewData["Title"] = Model.Name;
+    var successMessage = TempData["SuccessMessage"] as string;
 
     // Anyone who may add tasks may also move them (the server checks again).
     var canMoveTasks = Model.ColumnsOpenToNewTasks.Count > 0;
@@ -39,7 +40,7 @@
 
         <div>
             <div class="d-flex align-items-center gap-2">
-                <h2 class="fw-bold mb-0">@Model.Name</h2>
+                <h1 class="h2 fw-bold mb-0">@Model.Name</h1>
 
                 @if (Model.IsDefault)
                 {
@@ -68,11 +69,9 @@
                 <i class="bi bi-list-ul"></i> List view
             </a>
 
-            <a asp-controller="Board"
-               asp-action="ArchivedTasks"
-               asp-route-boardId="@Model.Id"
-               class="btn btn-outline-secondary">
-                <i class="bi bi-archive"></i> Archived tasks
+            <a asp-action="ArchivedTasks" asp-route-boardId="@Model.Id"
+               class="archive-entry">
+                <i class="bi bi-archive" aria-hidden="true"></i> Archived tasks
             </a>
 
             @if (Model.CanManage)
@@ -95,7 +94,7 @@
                           class="d-inline"
                           onsubmit="return confirm('Archive this board? It will be hidden, but its columns and tasks are kept and you can restore it later.');">
                         <button type="submit" class="btn btn-outline-danger">
-                            <i class="bi bi-archive"></i> Archive
+                            <i class="bi bi-archive" aria-hidden="true"></i> Archive board
                         </button>
                     </form>
                 }
@@ -105,10 +104,10 @@
     </div>
 
     <!-- Notifications -->
-    @if (TempData["SuccessMessage"] is not null)
+    @if (successMessage is not null)
     {
         <div class="alert alert-success alert-dismissible fade show">
-            @TempData["SuccessMessage"]
+            @successMessage
             <button type="button" class="btn-close"
                     data-bs-dismiss="alert"></button>
         </div>
@@ -124,15 +123,16 @@
     }
 
     <!-- Drag and drop messages (filled by kanban.js) -->
-    <div id="kanban-message" class="alert alert-danger d-none" role="alert"></div>
-    @Html.AntiForgeryToken()
+    <div id="kanban-message" class="alert alert-danger" role="alert" hidden></div>
+    <div id="kanban-status" class="visually-hidden" role="status"></div>
+    <div id="kanban-token" hidden>@Html.AntiForgeryToken()</div>
 
     <!-- Add Column -->
     @if (Model.CanManage)
     {
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-body">
-                <h5 class="fw-semibold mb-3">Add a Column</h5>
+        <details class="column-editor mb-4">
+            <summary><i class="bi bi-plus-lg" aria-hidden="true"></i> Add column</summary>
+            <div class="mt-3">
 
                 <form asp-controller="Board"
                       asp-action="CreateColumn"
@@ -179,11 +179,15 @@
                     </div>
                 </form>
             </div>
-        </div>
+        </details>
     }
 
     <!-- Kanban Columns -->
-    <div class="row g-3"
+    @if (canMoveTasks)
+    {
+        <p class="small text-muted">Drag a task card between columns, or use its Move task button to pick a column and position.</p>
+    }
+    <div class="board-lanes"
          id="kanban-board"
          data-can-move="@(canMoveTasks ? "true" : "false")"
          data-move-url="@Url.Action("MoveTask", "Board")">
@@ -208,18 +212,17 @@
                     ? tasks
                     : Array.Empty<TaskFlow.Services.Tasks.Models.TaskListItem>();
 
-                <div class="col-12 col-md-6 col-xl-4">
-
-                    <div class="card border-0 shadow-sm h-100">
+                <section class="board-lane lane" data-board-column="@column.Id" data-column-name="@column.Name"
+                         data-completed="@column.IsCompleted.ToString().ToLowerInvariant()">
 
                         <!-- Column Header -->
-                        <div class="card-header bg-white border-bottom py-3">
+                        <div class="lane-heading">
 
                             <div class="d-flex justify-content-between align-items-center">
 
                                 <div>
-                                    <h5 class="fw-bold mb-1">
-                                        @column.Name
+                                    <div class="d-flex align-items-center flex-wrap gap-2">
+                                        <h2 class="fw-bold">@column.Name</h2>
 
                                         @if (column.IsDefault)
                                         {
@@ -234,16 +237,17 @@
                                                 Completed
                                             </span>
                                         }
-                                    </h5>
+                                    </div>
 
-                                    <small class="text-muted">
-                                        @(column.Description ?? "No description")
-                                    </small>
+                                    @if (!string.IsNullOrWhiteSpace(column.Description))
+                                    {
+                                        <p class="kanban-column-description small mb-0">@column.Description</p>
+                                    }
                                 </div>
 
                                 @if (column.WipLimit.HasValue)
                                 {
-                                    <span class="badge bg-warning text-dark">
+                                    <span class="badge text-bg-light">
                                         WIP: @column.WipLimit
                                     </span>
                                 }
@@ -253,11 +257,12 @@
                         </div>
 
                         <!-- Tasks Area -->
-                        <div class="card-body bg-light">
+                        <div>
 
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <span class="text-muted small kanban-count">
-                                    @columnTasks.Count task(s)@(column.WipLimit.HasValue ? $" / WIP limit {column.WipLimit}" : "")
+                                <span class="small kanban-count">
+                                    <span data-task-count>@columnTasks.Count</span>
+                                    <span data-task-unit>@(columnTasks.Count == 1 ? "task" : "tasks")</span>
                                 </span>
 
                                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -282,21 +287,15 @@
                                 </div>
                             </div>
 
-                            <div class="kanban-dropzone d-flex flex-column gap-3"
-                                 data-column-id="@column.Id"
-                                 data-wip-limit="@column.WipLimit">
+                            <div class="kanban-dropzone stack lane-tasks">
 
-                                <div class="kanban-empty text-center py-4">
-                                    <i class="bi bi-inbox display-5 text-muted"></i>
-                                    <p class="text-muted mt-2 mb-0">
-                                        No tasks in this column yet.
-                                    </p>
-                                </div>
+                                <p class="kanban-empty lane-empty">No tasks yet</p>
 
                                 @foreach (var task in columnTasks.OrderBy(t => t.Position))
                                 {
-                                    <div class="card border shadow-sm kanban-card"
-                                         data-task-id="@task.Id">
+                                    <article class="card task-card linked-task-card task kanban-card"
+                                             id="task-@task.Id" data-task-id="@task.Id" data-archive-title="@task.Title"
+                                             tabindex="-1" aria-label="@task.Title">
                                         <div class="card-body">
 
                                             <div class="d-flex justify-content-between align-items-start">
@@ -304,20 +303,18 @@
                                                     <a asp-controller="Task"
                                                        asp-action="Details"
                                                        asp-route-id="@task.Id"
-                                                       class="text-decoration-none text-dark">
+                                                       draggable="false"
+                                                       class="text-decoration-none">
                                                         @task.Title
                                                     </a>
                                                 </h6>
 
-                                                @if (task.IsCompleted)
-                                                {
-                                                    <span class="badge bg-success">Completed</span>
-                                                }
+                                                <span class="badge bg-success" data-task-completed hidden="@(!task.IsCompleted)">Completed</span>
                                             </div>
 
                                             <div class="mb-2">
                                                 <span class="badge bg-secondary">
-                                                    @task.Priority
+                                                    Priority · @task.Priority
                                                 </span>
                                             </div>
 
@@ -354,10 +351,11 @@
                                                 </div>
                                             }
 
-                                            <div class="d-flex gap-2 mt-3">
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
                                                 <a asp-controller="Task"
                                                    asp-action="Details"
                                                    asp-route-id="@task.Id"
+                                                   draggable="false"
                                                    class="btn btn-sm btn-outline-secondary">
                                                     Details
                                                 </a>
@@ -367,21 +365,19 @@
                                                     <a asp-controller="Task"
                                                        asp-action="Edit"
                                                        asp-route-id="@task.Id"
+                                                       draggable="false"
                                                        class="btn btn-sm btn-outline-primary">
                                                         Edit
                                                     </a>
 
-                                                    <form asp-controller="Task"
-                                                          asp-action="Archive"
-                                                          asp-route-id="@task.Id"
-                                                          method="post">
-                                                        @Html.AntiForgeryToken()
-
-                                                        <button type="submit"
-                                                                class="btn btn-sm btn-outline-warning">
-                                                            Archive
-                                                        </button>
-                                                    </form>
+                                                    <partial name="_ArchiveTaskButton" model="task.Id" />
+                                                }
+                                                @if (canMoveTasks)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-move-task
+                                                            aria-haspopup="dialog" aria-label="Move task: @task.Title" hidden>
+                                                        Move task
+                                                    </button>
                                                 }
                                             </div>
 
@@ -427,7 +423,7 @@
                                             }
 
                                         </div>
-                                    </div>
+                                    </article>
                                 }
                             </div>
 
@@ -436,11 +432,11 @@
                         <!-- Column management -->
                         @if (Model.CanManage)
                         {
-                            <div class="card-footer bg-white">
+                            <div class="kanban-column-tools mt-3">
 
                                 <!-- Reorder column -->
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted">
+                                    <span class="small">
                                         Position @(columnIndex + 1) of @orderedColumns.Count
                                     </span>
 
@@ -493,8 +489,7 @@
 
                                 <!-- Edit Column -->
                                 <details>
-                                    <summary class="text-primary"
-                                             style="cursor:pointer">
+                                    <summary>
                                         <i class="bi bi-pencil"></i>
                                         Edit Column
                                     </summary>
@@ -580,36 +575,39 @@
                             </div>
                         }
 
-                    </div>
-                </div>
+                </section>
             }
         }
 
     </div>
 
+    @if (canMoveTasks)
+    {
+        <dialog id="kanban-move-dialog" class="kanban-move-dialog" aria-labelledby="kanban-move-title">
+            <form method="dialog">
+                <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                    <h2 class="h4 mb-0" id="kanban-move-title">Move task</h2>
+                    <button type="submit" value="cancel" formnovalidate class="btn-close" aria-label="Close"></button>
+                </div>
+                <p class="text-muted" data-move-title></p>
+                <div class="mb-3">
+                    <label class="form-label" for="kanban-move-column">Column</label>
+                    <select class="form-select" id="kanban-move-column" required></select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="kanban-move-position">Position</label>
+                    <select class="form-select" id="kanban-move-position" required></select>
+                </div>
+                <div class="d-flex flex-wrap justify-content-end gap-2">
+                    <button type="submit" value="cancel" formnovalidate class="btn btn-outline-secondary">Cancel</button>
+                    <button type="submit" value="move" class="btn btn-primary">Move task</button>
+                </div>
+            </form>
+        </dialog>
+    }
 </div>
 
 @section Scripts {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dragula/3.7.3/dragula.min.css" />
-
-    <style>
-        .kanban-dropzone {
-            min-height: 80px;
-        }
-
-            .kanban-dropzone:has(.kanban-card) > .kanban-empty {
-                display: none;
-            }
-
-        .kanban-card {
-            cursor: grab;
-        }
-
-        .kanban-dragging {
-            opacity: 0.6;
-        }
-    </style>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/dragula/3.7.3/dragula.min.js"></script>
-    <script src="~/js/kanban.js" asp-append-version="true"></script>
+    <script src="~/js/card-interaction.js" asp-append-version="true" defer></script>
+    <script src="~/js/kanban.js" asp-append-version="true" defer></script>
 }

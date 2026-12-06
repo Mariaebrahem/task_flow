@@ -9,18 +9,44 @@
 
 @{
     ViewData["Title"] = "Task Details";
+    var taskSections = new[]
+    {
+        (Target: "assignments", Label: "Assignees", Available: ViewBag.AssignmentDetails is not null),
+        (Target: "labels", Label: "Labels", Available: ViewBag.Labels is not null),
+        (Target: "time", Label: "Time", Available: ViewBag.Time is not null),
+        (Target: "checklist", Label: "Checklist", Available: ViewBag.Checklist is not null),
+        (Target: "subtasks", Label: "Subtasks", Available: ViewBag.Subtasks is not null),
+        (Target: "comments", Label: "Comments", Available: ViewBag.Comments is not null)
+    };
 }
 
 <div class="container mt-4">
     @await Component.InvokeAsync("Breadcrumbs", new { boardColumnId = Model.BoardColumnId, current = Model.Title })
 
- 
+    <header class="section-banner mb-4">
+        <partial name="_GlassOrnaments" />
+        <div>
+            <p class="section-type"><i class="bi bi-card-checklist" aria-hidden="true"></i> @Model.ColumnName</p>
+            <h1 class="h2 mb-0">@Model.Title</h1>
+        </div>
+        <div class="section-actions">
+            <a asp-controller="Board" asp-action="Details" asp-route-id="@Model.BoardId" class="btn btn-outline-primary">Open board</a>
+            <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@Model.ProjectId" class="btn btn-outline-primary">Project tasks</a>
+        </div>
+    </header>
+
+    <nav class="section-actions mb-4" aria-label="Task sections">
+        @foreach (var taskSection in taskSections.Where(item => item.Available))
+        {
+            <a class="btn btn-sm btn-outline-secondary" href="#@taskSection.Target">@taskSection.Label</a>
+        }
+    </nav>
     <div class="card shadow-sm">
 
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">Task Details</h4>
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0">Task details</h2>
 
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
                 @if (Model.CanEdit)
                 {
                     <a asp-action="Edit"
@@ -28,6 +54,9 @@
                        class="btn btn-primary btn-sm">
                         Edit Task
                     </a>
+                    <div>
+                        <partial name="_ArchiveTaskButton" model="Model.Id" />
+                    </div>
                 }
                 <form asp-controller="TaskDuplicate" asp-action="Duplicate" method="post">
                     <input type="hidden" name="taskId" value="@Model.Id" />
@@ -65,10 +94,6 @@
             }
 
             @* Task Information *@
-            <h3>@Model.Title</h3>
-
-            <hr />
-
             <dl class="row">
 
                 <dt class="col-sm-3">Description</dt>
@@ -151,7 +176,7 @@
             {
                 <hr />
 
-                <h4>Task Assignments</h4>
+                <h4 id="assignments">Task Assignments</h4>
 
                 @if (assignments.Members.Count == 0)
                 {

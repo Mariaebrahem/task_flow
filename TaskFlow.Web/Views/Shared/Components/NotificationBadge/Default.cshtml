@@ -1,12 +1,12 @@
 ﻿@model int
 
 <a id="notification-bell"
-   class="nav-link text-dark position-relative"
+   class="nav-link position-relative"
    asp-controller="Notification"
    asp-action="Index"
    title="Notifications"
    aria-label="Notifications">
-    <i class="bi bi-bell"></i>
+    <i class="bi bi-bell" aria-hidden="true"></i>
 
     @* Always rendered so the SignalR client can update it; hidden at zero. *@
     <span id="notification-badge"

@@ -5,19 +5,18 @@
     ViewData["Title"] = Model.Name;
 }
 
-<div class="mb-4">
-    @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.Id })
+@await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.Id })
 
-    <!-- Project Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+<header class="section-banner mb-4">
+    <partial name="_GlassOrnaments" />
         <div>
+            <p class="section-type"><i class="bi bi-folder2-open" aria-hidden="true"></i> Project</p>
             <h1 class="h2 mb-1">@Model.Name</h1>
 
-            <p class="text-muted mb-0">
-                @(string.IsNullOrWhiteSpace(Model.Description)
-                    ? "No description provided."
-                    : Model.Description)
-            </p>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="text-muted mb-0">@Model.Description</p>
+            }
 
             @if (Model.StartDate is not null || Model.EndDate is not null)
             {
@@ -28,68 +27,59 @@
                     @(Model.EndDate?.ToString("yyyy-MM-dd") ?? "No end date")
                 </p>
             }
+            <dl class="project-meta mt-2">
+                <div><dt>Status</dt><dd>@Model.Status</dd></div>
+                @if (Model.CurrentUserRole is not null)
+                {
+                    <div><dt>Your role</dt><dd>@Model.CurrentUserRole</dd></div>
+                }
+                else if (Model.CanManageMembers)
+                {
+                    <div><dt>Your access</dt><dd>Workspace admin</dd></div>
+                }
+            </dl>
         </div>
-
-        <div class="d-flex align-items-center gap-2">
-            <a asp-controller="Dashboard"
-               asp-action="ProjectReport"
-               asp-route-id="@Model.Id"
-               class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-bar-chart me-1"></i>Report
+    <div class="section-actions">
+        <a asp-controller="Board" asp-action="Index" asp-route-projectId="@Model.Id" asp-route-teamId="@Model.TeamId" class="btn btn-primary">Open boards <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a asp-action="ArchivedProjects" class="archive-entry">
+            <i class="bi bi-archive" aria-hidden="true"></i> Archived projects
+        </a>
+        <a href="#project-members" class="btn btn-outline-primary">Members</a>
+        <a asp-controller="Dashboard" asp-action="ProjectReport" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+            <i class="bi bi-bar-chart" aria-hidden="true"></i> Report
+        </a>
+        <a asp-controller="Activity" asp-action="Project" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+            <i class="bi bi-clock-history" aria-hidden="true"></i> Activity
+        </a>
+        @if (Model.CanManageProject)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
+                <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
             </a>
-
-            <a asp-controller="Activity"
-               asp-action="Project"
-               asp-route-id="@Model.Id"
-               class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-clock-history me-1"></i>Activity
-            </a>
-
-            <span class="badge text-bg-secondary fs-6">
-                @Model.Status
-            </span>
-
-            @if (Model.CurrentUserRole is not null)
-            {
-                <span class="badge text-bg-primary fs-6">
-                    @Model.CurrentUserRole
-                </span>
-            }
-            else if (Model.CanManageMembers)
-            {
-                <span class="badge text-bg-success fs-6">
-                    Workspace Admin
-                </span>
-            }
-        </div>
-    </div>
-
-    @if (Model.CanManageProject)
-    {
-        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-pencil me-1"></i>Edit
-            </a>
-
-            <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post" class="d-flex align-items-center gap-2">
-                <select name="status" class="form-select form-select-sm w-auto" aria-label="Project status">
-                    @foreach (var status in Enum.GetValues<ProjectStatus>())
-                    {
-                        <option value="@((int)status)" selected="@(status == Model.Status)">@status</option>
-                    }
-                </select>
-                <button type="submit" class="btn btn-outline-secondary btn-sm">Update status</button>
-            </form>
 
             <form asp-action="Archive" asp-route-id="@Model.Id" asp-route-teamId="@Model.TeamId" asp-route-workspaceId="@Model.WorkspaceId" method="post" class="d-inline"
-                  onsubmit="return confirm('Archive this project? It will be hidden, but nothing is deleted and you can restore it later.');">
-                <button type="submit" class="btn btn-outline-danger btn-sm">
-                    <i class="bi bi-archive me-1"></i>Archive
+                  onsubmit="return confirm('Archive this project? Its boards will be hidden until the project is restored from Archived projects.');">
+                <button type="submit" class="btn btn-outline-warning">
+                    <i class="bi bi-archive me-1" aria-hidden="true"></i>Archive project
                 </button>
             </form>
-        </div>
-    }
-</div>
+        }
+    </div>
+</header>
+
+@if (Model.CanManageProject)
+{
+    <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post" class="section-actions mb-4">
+        <label for="project-status" class="form-label mb-0">Project status</label>
+        <select id="project-status" name="status" class="form-select w-auto">
+            @foreach (var status in Enum.GetValues<ProjectStatus>())
+            {
+                <option value="@((int)status)" selected="@(status == Model.Status)">@status</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-outline-secondary">Update status</button>
+    </form>
+}
 
 <!-- Success / Error Messages -->
 @if (TempData["Success"] is not null)
@@ -110,49 +100,8 @@
     </div>
 }
 
-<!-- Project Boards -->
-<div class="card shadow-sm mb-4">
-    <div class="card-body py-5 text-center">
-        <div class="mb-3">
-            <i class="bi bi-kanban display-3 text-primary"></i>
-        </div>
-
-        <h2 class="h4 mb-2">
-            Project Boards
-        </h2>
-
-        <p class="text-muted mb-4">
-            Organize your project workflow using boards and Kanban columns.
-            Manage your team's work in one place.
-        </p>
-
-        <div class="d-flex justify-content-center flex-wrap gap-2">
-            <a asp-controller="Board"
-               asp-action="Index"
-               asp-route-projectId="@Model.Id"
-               asp-route-teamId="@Model.TeamId"
-               class="btn btn-primary">
-                <i class="bi bi-kanban me-1"></i>
-                View Project Boards
-            </a>
-
-            @if (Model.CanOpenTeam)
-            {
-                <a asp-controller="Team"
-                   asp-action="Details"
-                   asp-route-id="@Model.TeamId"
-                   asp-route-workspaceId="@Model.WorkspaceId"
-                   class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left me-1"></i>
-                    Back to Team
-                </a>
-            }
-        </div>
-    </div>
-</div>
-
 <!-- Project Members -->
-<div class="card shadow-sm">
+<div class="card members-panel shadow-sm" id="project-members">
     <div class="card-header bg-white py-3">
         <div class="d-flex justify-content-between align-items-center">
             <div>
