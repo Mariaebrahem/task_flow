@@ -1,0 +1,36 @@
+@model TaskFlow.Web.Models.ErrorViewModel
+@{
+    ViewData["Title"] = "Something went wrong";
+}
+
+<div class="container py-5 text-center">
+    <p class="display-1 fw-bold text-muted mb-0">500</p>
+
+    <h1 class="h3 mb-3">Something went wrong</h1>
+
+    <p class="text-muted mb-4">
+        The request couldn't be completed. Please try again.
+        If the problem continues, contact your workspace admin.
+    </p>
+
+    @if (Model.ShowRequestId)
+    {
+        <p class="text-muted small">
+            Request ID: <code>@Model.RequestId</code>
+        </p>
+    }
+
+    <div class="d-flex justify-content-center gap-2">
+        <a asp-controller="Workspace"
+           asp-action="Index"
+           class="btn btn-primary">
+            <i class="bi bi-house-door"></i> My Workspaces
+        </a>
+
+        <button type="button"
+                class="btn btn-outline-secondary"
+                onclick="history.back()">
+            Go back
+        </button>
+    </div>
+</div>
