@@ -6,6 +6,7 @@ using TaskFlow.Services.Boards;
 using TaskFlow.Services.Projects;
 using TaskFlow.Web.Models.Boards;
 using TaskFlow.Services.Tasks;
+using TaskFlow.Services.Tasks.Assignments;
 namespace TaskFlow.Web.Controllers;
 
 [Authorize]
@@ -14,15 +15,18 @@ public sealed class BoardController : Controller
     private readonly IBoardService _boardService;
     private readonly ITaskService _taskService;
     private readonly IProjectService _projectService;
+    private readonly ITaskAssignmentService _taskAssignmentService;
 
     public BoardController(
      IBoardService boardService,
      IProjectService projectService,
-     ITaskService taskService)
+     ITaskService taskService,
+     ITaskAssignmentService taskAssignmentService)
     {
         _boardService = boardService;
         _projectService = projectService;
         _taskService = taskService;
+        _taskAssignmentService = taskAssignmentService;
     }
 
     // ---------------------------------------------------------
@@ -216,6 +220,15 @@ public sealed class BoardController : Controller
 
         var canManage = await _boardService
             .CanManageProjectBoardsAsync(project.Id, userId);
+
+        var assignmentOptions = await _taskAssignmentService
+            .GetBoardAssignmentOptionsAsync(board.Id, userId);
+
+        if (assignmentOptions is null)
+        {
+            return NotFound();
+        }
+
         var tasksByColumn = new Dictionary<Guid, IReadOnlyList<TaskFlow.Services.Tasks.Models.TaskListItem>>();
 
         var columnsOpenToNewTasks = new HashSet<Guid>();
@@ -246,8 +259,128 @@ public sealed class BoardController : Controller
             CanManage = canManage,
             Columns = board.Columns,
             TasksByColumn = tasksByColumn,
-            ColumnsOpenToNewTasks = columnsOpenToNewTasks
+            ColumnsOpenToNewTasks = columnsOpenToNewTasks,
+            CanManageAssignments = assignmentOptions.CanManageAssignments,
+            AssignmentMembers = assignmentOptions.Members,
+            AssigneeIdsByTask = assignmentOptions.AssigneeIdsByTask
         });
+    }
+
+    // ---------------------------------------------------------
+    // Inline assignment from a board card
+    //
+    // The service enforces every permission and writes the activity log
+    // and notifications in the same transaction.
+    // ---------------------------------------------------------
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateTaskAssignees(
+        Guid boardId,
+        Guid taskId,
+        [FromForm] List<string>? selectedUserIds = null)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var board = await _boardService.GetBoardAsync(boardId, null, userId);
+
+        if (board is null)
+        {
+            return NotFound();
+        }
+
+        var succeeded = await _taskAssignmentService.UpdateAssigneesAsync(
+            taskId,
+            userId,
+            selectedUserIds ?? new List<string>());
+
+        TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] =
+            succeeded
+                ? "Assignments updated."
+                : "You cannot change assignments for this task.";
+
+        return RedirectToAction(nameof(Details), new { id = boardId });
+    }
+
+    // ---------------------------------------------------------
+    // Archived tasks
+    // ---------------------------------------------------------
+
+    [HttpGet]
+    public async Task<IActionResult> ArchivedTasks(
+        Guid boardId,
+        Guid? boardColumnId = null)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var board = await _boardService.GetBoardAsync(boardId, null, userId);
+
+        if (board is null)
+        {
+            return NotFound();
+        }
+
+        var tasks = await _taskService.GetArchivedTasksAsync(
+            boardId,
+            boardColumnId,
+            userId);
+
+        var columnName = boardColumnId.HasValue
+            ? board.Columns
+                .FirstOrDefault(column => column.Id == boardColumnId.Value)?.Name
+            : null;
+
+        return View(new ArchivedTaskListViewModel
+        {
+            BoardId = board.Id,
+            BoardName = board.Name,
+            ProjectId = board.ProjectId,
+            BoardColumnId = boardColumnId,
+            ColumnName = columnName,
+            Tasks = tasks
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestoreTask(
+        Guid id,
+        Guid boardId,
+        Guid? boardColumnId = null)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var board = await _boardService.GetBoardAsync(boardId, null, userId);
+
+        if (board is null)
+        {
+            return NotFound();
+        }
+
+        var succeeded = await _taskService.UnarchiveTaskAsync(id, userId);
+
+        TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] = succeeded
+            ? "Task restored successfully."
+            : "The task could not be restored. You may not have permission to change it.";
+
+        return RedirectToAction(
+            nameof(ArchivedTasks),
+            new { boardId, boardColumnId });
     }
 
     // ---------------------------------------------------------

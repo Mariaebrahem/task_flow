@@ -2,11 +2,37 @@
 
 @{
     ViewData["Title"] = "My Projects";
+
+    var workspaceId = ViewData["WorkspaceId"] is Guid id ? id : (Guid?)null;
+    var workspaceName = ViewData["WorkspaceName"] as string;
 }
 
-<div class="mb-4">
-    <h1 class="h2 mb-1">My Projects</h1>
-    <p class="text-muted mb-0">Every project you can open, across all your workspaces.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        @if (workspaceId.HasValue)
+        {
+            <a asp-controller="Workspace"
+               asp-action="Details"
+               asp-route-id="@workspaceId"
+               class="text-decoration-none">
+                &larr; @workspaceName
+            </a>
+        }
+
+        <h1 class="h2 mb-1">
+            @(workspaceId.HasValue ? $"Projects in {workspaceName}" : "My Projects")
+        </h1>
+        <p class="text-muted mb-0">
+            @(workspaceId.HasValue
+                ? "Every project you can open in this workspace."
+                : "Every project you can open, across all your workspaces.")
+        </p>
+    </div>
+    <a asp-action="ArchivedProjects"
+       asp-route-workspaceId="@workspaceId"
+       class="btn btn-outline-secondary">
+        <i class="bi bi-archive me-1"></i>Archived projects
+    </a>
 </div>
 
 @if (Model.Count == 0)

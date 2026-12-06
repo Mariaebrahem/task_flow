@@ -586,6 +586,129 @@ public sealed class TaskService : ITaskService
         }
     }
 
+    public async Task<IReadOnlyList<ArchivedTaskItem>> GetArchivedTasksAsync(
+        Guid boardId,
+        Guid? boardColumnId,
+        string userId)
+    {
+        if (boardId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<ArchivedTaskItem>();
+        }
+
+        var projectId = await _dbContext.Boards
+            .Where(board => board.Id == boardId && !board.IsArchived)
+            .Select(board => (Guid?)board.ProjectId)
+            .SingleOrDefaultAsync();
+
+        if (projectId is null)
+        {
+            return Array.Empty<ArchivedTaskItem>();
+        }
+
+        var permissions = await GetProjectPermissionsAsync(
+            projectId.Value,
+            userId);
+
+        if (!permissions.CanRead)
+        {
+            return Array.Empty<ArchivedTaskItem>();
+        }
+
+        var query = _dbContext.Tasks
+            .AsNoTracking()
+            .Where(task =>
+                task.IsArchived &&
+                task.BoardColumn.BoardId == boardId &&
+                !task.BoardColumn.Board.IsArchived);
+
+        if (boardColumnId.HasValue)
+        {
+            query = query.Where(
+                task => task.BoardColumnId == boardColumnId.Value);
+        }
+
+        var items = await query
+            .OrderBy(task => task.BoardColumn.Position)
+            .ThenBy(task => task.Title)
+            .Select(task => new ArchivedTaskItem
+            {
+                Id = task.Id,
+                BoardColumnId = task.BoardColumnId,
+                ColumnName = task.BoardColumn.Name,
+                Title = task.Title,
+                Priority = task.Priority,
+                ArchivedAt = task.UpdatedAt,
+                CreatedByUserId = task.CreatedByUserId
+            })
+            .ToListAsync();
+
+        foreach (var item in items)
+        {
+            item.CanRestore = CanEditTask(
+                permissions,
+                item.CreatedByUserId,
+                userId);
+        }
+
+        return items;
+    }
+
+    public async Task<bool> UnarchiveTaskAsync(
+        Guid taskId,
+        string userId)
+    {
+        if (taskId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return false;
+        }
+
+        var task = await _dbContext.Tasks
+            .Include(task => task.BoardColumn)
+                .ThenInclude(column => column.Board)
+                    .ThenInclude(board => board.Project)
+                        .ThenInclude(project => project.Team)
+            .SingleOrDefaultAsync(task =>
+                task.Id == taskId &&
+                task.IsArchived &&
+                !task.BoardColumn.Board.IsArchived);
+
+        if (task is null ||
+            !await CanEditTaskAsync(task, userId))
+        {
+            return false;
+        }
+
+        var projectId = task.BoardColumn.Board.ProjectId;
+        var workspaceId = task.BoardColumn.Board.Project.Team.WorkspaceId;
+
+        // Positions are unique per column including archived tasks, so the
+        // stored position is still free and the task reappears where it was.
+        task.IsArchived = false;
+        task.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.LogActivity(
+            actorUserId: userId,
+            workspaceId: workspaceId,
+            projectId: projectId,
+            entityType: ActivityEntityTypes.Task,
+            entityId: task.Id,
+            actionType: ActivityActionType.Restored,
+            description: $"Task \"{task.Title}\" was restored.");
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;
+        }
+    }
+
     // ---------------------------------------------------------
     // Delete task
     // ---------------------------------------------------------

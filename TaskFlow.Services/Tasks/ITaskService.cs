@@ -54,6 +54,16 @@ public interface ITaskService
         Guid taskId,
         string userId);
 
+    // Archived tasks of a board, optionally limited to one column.
+    Task<IReadOnlyList<ArchivedTaskItem>> GetArchivedTasksAsync(
+        Guid boardId,
+        Guid? boardColumnId,
+        string userId);
+
+    Task<bool> UnarchiveTaskAsync(
+        Guid taskId,
+        string userId);
+
     Task<bool> DeleteTaskAsync(
         Guid taskId,
         string userId);

@@ -1,3 +1,4 @@
+using TaskFlow.Data.Enums;
 using TaskFlow.Services.Teams.Models;
 using TaskFlow.Services.Workspaces.Models;
 
@@ -8,6 +9,31 @@ public interface ITeamService
     Task<IReadOnlyList<TeamListItem>> GetTeamsAsync(Guid workspaceId, string userId);
 
     Task<TeamDetails?> GetTeamAsync(Guid teamId, Guid? expectedWorkspaceId, string userId);
+
+    // Everyone on the team, including inactive members. Empty when the team
+    // is not visible to the user.
+    Task<IReadOnlyList<TeamMemberItem>> GetTeamMembersAsync(
+        Guid teamId,
+        string userId);
+
+    // Add an existing TaskFlow account by email, or reactivate a former
+    // member. Workspace Owner/Admin or Team Lead (TeamMemberRules).
+    Task<WorkspaceMemberOperationResult> AddTeamMemberAsync(
+        Guid teamId,
+        string actorUserId,
+        string email,
+        TeamRole role);
+
+    Task<WorkspaceMemberOperationResult> UpdateTeamMemberRoleAsync(
+        Guid teamId,
+        Guid membershipId,
+        string actorUserId,
+        TeamRole role);
+
+    Task<WorkspaceMemberOperationResult> DeactivateTeamMemberAsync(
+        Guid teamId,
+        Guid membershipId,
+        string actorUserId);
 
     Task<TeamCreationResult> CreateTeamAsync(
         Guid workspaceId,

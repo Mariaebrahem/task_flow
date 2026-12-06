@@ -109,9 +109,12 @@ namespace TaskFlow.Web
             var app = builder.Build();
 
             // Configure HTTP request pipeline
+            // Show the friendly error page instead of a blank 500 response,
+            // in every environment. The exception is still logged.
+            app.UseExceptionHandler("/Home/Error");
+
             if (!app.Environment.IsDevelopment())
             {
-                app.UseExceptionHandler("/Home/Error");
                 app.UseHsts();
             }
 

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TaskFlow.Services.Projects;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 using TaskFlow.Web.Models;
@@ -12,11 +13,16 @@ public sealed class TeamController : Controller
 {
     private readonly ITeamService _teamService;
     private readonly IWorkspaceService _workspaceService;
+    private readonly IProjectService _projectService;
 
-    public TeamController(ITeamService teamService, IWorkspaceService workspaceService)
+    public TeamController(
+        ITeamService teamService,
+        IWorkspaceService workspaceService,
+        IProjectService projectService)
     {
         _teamService = teamService;
         _workspaceService = workspaceService;
+        _projectService = projectService;
     }
 
     [HttpGet]
@@ -112,6 +118,13 @@ public sealed class TeamController : Controller
 
         var access = await _teamService.GetTeamManagementAccessAsync(id, userId);
 
+        var members = await _teamService.GetTeamMembersAsync(id, userId);
+
+        var projects = await _projectService.GetProjectsAsync(
+            team.Id,
+            team.WorkspaceId,
+            userId);
+
         return View(new TeamDetailsViewModel
         {
             Id = team.Id,
@@ -120,9 +133,116 @@ public sealed class TeamController : Controller
             Name = team.Name,
             Description = team.Description,
             CurrentUserRole = team.CurrentUserRole,
-            CanEdit = access.CanEdit,
-            CanArchive = access.CanArchive
+            CanEdit = access?.CanEdit ?? false,
+            CanArchive = access?.CanArchive ?? false,
+            CanManageMembers = access?.CanManageMembers ?? false,
+            AssignableRoles = access?.AssignableRoles ?? Array.Empty<TaskFlow.Data.Enums.TeamRole>(),
+            Members = members,
+            Projects = projects
         });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddMember(AddTeamMemberViewModel model)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Please enter a valid email address and role.";
+            return RedirectToAction(nameof(Details), new { id = model.TeamId });
+        }
+
+        var result = await _teamService.AddTeamMemberAsync(
+            model.TeamId,
+            userId,
+            model.Email,
+            model.Role);
+
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error ?? "Unable to add the team member.";
+        }
+        else
+        {
+            TempData["Success"] = "Team member added successfully.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = model.TeamId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateMemberRole(
+        UpdateTeamMemberRoleViewModel model)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Invalid member role information.";
+            return RedirectToAction(nameof(Details), new { id = model.TeamId });
+        }
+
+        var result = await _teamService.UpdateTeamMemberRoleAsync(
+            model.TeamId,
+            model.MembershipId,
+            userId,
+            model.Role);
+
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error ?? "Unable to update the member role.";
+        }
+        else
+        {
+            TempData["Success"] = "Member role updated successfully.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = model.TeamId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeactivateMember(
+        DeactivateTeamMemberViewModel model)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Invalid member information.";
+            return RedirectToAction(nameof(Details), new { id = model.TeamId });
+        }
+
+        var result = await _teamService.DeactivateTeamMemberAsync(
+            model.TeamId,
+            model.MembershipId,
+            userId);
+
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error ?? "Unable to deactivate the member.";
+        }
+        else
+        {
+            TempData["Success"] = "Team member deactivated successfully.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = model.TeamId });
     }
 
     // ---------------------------------------------------------

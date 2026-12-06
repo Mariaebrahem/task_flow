@@ -104,6 +104,392 @@ public sealed class TeamService : ITeamService
             .SingleOrDefaultAsync();
     }
 
+    public async Task<IReadOnlyList<TeamMemberItem>> GetTeamMembersAsync(
+        Guid teamId,
+        string userId)
+    {
+        if (teamId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<TeamMemberItem>();
+        }
+
+        var state = await GetTeamAccessStateAsync(teamId, userId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            state.IsTeamArchived ||
+            state.IsWorkspaceArchived)
+        {
+            return Array.Empty<TeamMemberItem>();
+        }
+
+        var members = await _dbContext.TeamMembers
+            .AsNoTracking()
+            .Where(member => member.TeamId == teamId)
+            .OrderByDescending(member => member.IsActive)
+            .ThenBy(member => member.Role)
+            .ThenBy(member => member.User.UserName)
+            .Select(member => new
+            {
+                member.Id,
+                member.UserId,
+                member.User.FirstName,
+                member.User.LastName,
+                member.User.UserName,
+                member.User.Email,
+                member.Role,
+                member.IsActive,
+                member.JoinedAt
+            })
+            .ToListAsync();
+
+        return members
+            .Select(member => new TeamMemberItem(
+                member.Id,
+                member.UserId,
+                BuildDisplayName(
+                    member.FirstName,
+                    member.LastName,
+                    member.UserName,
+                    member.Email,
+                    member.UserId),
+                member.Email ?? string.Empty,
+                member.Role,
+                member.IsActive,
+                member.JoinedAt,
+                member.UserId == userId,
+                member.IsActive &&
+                TeamMemberRules.CanManageMember(
+                    state.WorkspaceMemberRole,
+                    state.TeamMemberRole,
+                    member.Role)))
+            .ToList();
+    }
+
+    // Prefer "First Last", then the account name, then the email address.
+    private static string BuildDisplayName(
+        string? firstName,
+        string? lastName,
+        string? userName,
+        string? email,
+        string userId)
+    {
+        var fullName = $"{firstName} {lastName}".Trim();
+
+        if (fullName.Length > 0)
+        {
+            return fullName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(userName))
+        {
+            return userName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            return email;
+        }
+
+        return userId;
+    }
+
+    public async Task<WorkspaceMemberOperationResult> AddTeamMemberAsync(
+        Guid teamId,
+        string actorUserId,
+        string email,
+        TeamRole role)
+    {
+        var team = await GetActiveTeamAsync(teamId);
+
+        if (team is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Team not found.");
+        }
+
+        var state = await GetTeamAccessStateAsync(teamId, actorUserId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            !TeamMemberRules.CanManage(
+                state.WorkspaceMemberRole,
+                state.TeamMemberRole))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to manage team members.");
+        }
+
+        if (!Enum.IsDefined(role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Invalid team role.");
+        }
+
+        if (!TeamMemberRules.CanAssign(
+                state.WorkspaceMemberRole,
+                state.TeamMemberRole,
+                role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You cannot assign that team role.");
+        }
+
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Please enter a valid email address.");
+        }
+
+        var normalizedEmail = email.Trim().ToUpperInvariant();
+
+        var targetUser = await _dbContext.Users
+            .FirstOrDefaultAsync(user =>
+                user.NormalizedEmail == normalizedEmail);
+
+        if (targetUser is null)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "No registered account was found with this email.");
+        }
+
+        var existingMembership = await _dbContext.TeamMembers
+            .FirstOrDefaultAsync(member =>
+                member.TeamId == teamId &&
+                member.UserId == targetUser.Id);
+
+        if (existingMembership is not null)
+        {
+            if (existingMembership.IsActive)
+            {
+                return WorkspaceMemberOperationResult.Failure(
+                    "This user is already a team member.");
+            }
+
+            existingMembership.Role = role;
+            existingMembership.IsActive = true;
+            existingMembership.JoinedAt = DateTime.UtcNow;
+        }
+        else
+        {
+            _dbContext.TeamMembers.Add(new TeamMember
+            {
+                TeamId = teamId,
+                UserId = targetUser.Id,
+                Role = role,
+                JoinedAt = DateTime.UtcNow,
+                IsActive = true
+            });
+        }
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The team member could not be added.");
+        }
+    }
+
+    public async Task<WorkspaceMemberOperationResult> UpdateTeamMemberRoleAsync(
+        Guid teamId,
+        Guid membershipId,
+        string actorUserId,
+        TeamRole role)
+    {
+        var team = await GetActiveTeamAsync(teamId);
+
+        if (team is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Team not found.");
+        }
+
+        var state = await GetTeamAccessStateAsync(teamId, actorUserId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            !TeamMemberRules.CanManage(
+                state.WorkspaceMemberRole,
+                state.TeamMemberRole))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to manage team members.");
+        }
+
+        if (!Enum.IsDefined(role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Invalid team role.");
+        }
+
+        var membership = await _dbContext.TeamMembers
+            .FirstOrDefaultAsync(member =>
+                member.Id == membershipId &&
+                member.TeamId == teamId &&
+                member.IsActive);
+
+        if (membership is null)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Active team membership not found.");
+        }
+
+        if (!TeamMemberRules.CanManageMember(
+                state.WorkspaceMemberRole,
+                state.TeamMemberRole,
+                membership.Role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You cannot change this member's role.");
+        }
+
+        if (!TeamMemberRules.CanAssign(
+                state.WorkspaceMemberRole,
+                state.TeamMemberRole,
+                role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You cannot assign that team role.");
+        }
+
+        if (membership.UserId == actorUserId &&
+            membership.Role == TeamRole.Lead &&
+            role != TeamRole.Lead)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You cannot remove your own Team Lead role.");
+        }
+
+        if (membership.Role == TeamRole.Lead && role != TeamRole.Lead)
+        {
+            var leadCount = await _dbContext.TeamMembers
+                .CountAsync(member =>
+                    member.TeamId == teamId &&
+                    member.IsActive &&
+                    member.Role == TeamRole.Lead);
+
+            if (leadCount <= 1)
+            {
+                return WorkspaceMemberOperationResult.Failure(
+                    "The team must have at least one active Lead.");
+            }
+        }
+
+        membership.Role = role;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The member role could not be updated.");
+        }
+    }
+
+    public async Task<WorkspaceMemberOperationResult> DeactivateTeamMemberAsync(
+        Guid teamId,
+        Guid membershipId,
+        string actorUserId)
+    {
+        var team = await GetActiveTeamAsync(teamId);
+
+        if (team is null)
+        {
+            return WorkspaceMemberOperationResult.Failure("Team not found.");
+        }
+
+        var state = await GetTeamAccessStateAsync(teamId, actorUserId);
+
+        if (state is null ||
+            !state.IsVisible ||
+            !TeamMemberRules.CanManage(
+                state.WorkspaceMemberRole,
+                state.TeamMemberRole))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You do not have permission to manage team members.");
+        }
+
+        var membership = await _dbContext.TeamMembers
+            .FirstOrDefaultAsync(member =>
+                member.Id == membershipId &&
+                member.TeamId == teamId &&
+                member.IsActive);
+
+        if (membership is null)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "Active team membership not found.");
+        }
+
+        if (!TeamMemberRules.CanManageMember(
+                state.WorkspaceMemberRole,
+                state.TeamMemberRole,
+                membership.Role))
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You cannot deactivate this member.");
+        }
+
+        if (membership.UserId == actorUserId)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "You cannot deactivate your own team membership.");
+        }
+
+        if (membership.Role == TeamRole.Lead)
+        {
+            var leadCount = await _dbContext.TeamMembers
+                .CountAsync(member =>
+                    member.TeamId == teamId &&
+                    member.IsActive &&
+                    member.Role == TeamRole.Lead);
+
+            if (leadCount <= 1)
+            {
+                return WorkspaceMemberOperationResult.Failure(
+                    "The last active Team Lead cannot be deactivated.");
+            }
+        }
+
+        membership.IsActive = false;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+
+            return WorkspaceMemberOperationResult.Success();
+        }
+        catch (DbUpdateException)
+        {
+            return WorkspaceMemberOperationResult.Failure(
+                "The team member could not be deactivated.");
+        }
+    }
+
+    // Loads a non-archived team and its workspace.
+    private async Task<Team?> GetActiveTeamAsync(Guid teamId)
+    {
+        if (teamId == Guid.Empty)
+        {
+            return null;
+        }
+
+        return await _dbContext.Teams
+            .Include(team => team.Workspace)
+            .FirstOrDefaultAsync(team =>
+                team.Id == teamId &&
+                !team.IsArchived &&
+                !team.Workspace.IsArchived);
+    }
+
     public async Task<TeamCreationResult> CreateTeamAsync(
         Guid workspaceId,
         string userId,
@@ -206,7 +592,9 @@ public sealed class TeamService : ITeamService
 
         return new TeamManagementAccess(
             TeamManagementRules.CanEdit(state.WorkspaceMemberRole, state.TeamMemberRole),
-            TeamManagementRules.CanArchive(state.WorkspaceMemberRole));
+            TeamManagementRules.CanArchive(state.WorkspaceMemberRole),
+            TeamMemberRules.CanManage(state.WorkspaceMemberRole, state.TeamMemberRole),
+            TeamMemberRules.AssignableRoles(state.WorkspaceMemberRole, state.TeamMemberRole));
     }
 
     public async Task<WorkspaceMemberOperationResult> UpdateTeamAsync(

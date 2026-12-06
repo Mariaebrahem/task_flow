@@ -75,8 +75,8 @@
         <div class="card h-100 shadow-sm">
             <div class="card-body">
                 <h2 class="h5">Projects</h2>
-                <p class="text-muted">See every project you can open, across all your workspaces.</p>
-                <a asp-controller="Project" asp-action="MyProjects" class="btn btn-outline-primary">My Projects</a>
+                <p class="text-muted">See the projects you can open in this workspace.</p>
+                <a asp-controller="Project" asp-action="MyProjects" asp-route-workspaceId="@Model.Id" class="btn btn-outline-primary">My Projects</a>
             </div>
         </div>
     </div>
