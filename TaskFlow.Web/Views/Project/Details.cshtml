@@ -30,7 +30,21 @@
             }
         </div>
 
-        <div class="d-flex gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <a asp-controller="Dashboard"
+               asp-action="ProjectReport"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-bar-chart me-1"></i>Report
+            </a>
+
+            <a asp-controller="Activity"
+               asp-action="Project"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-clock-history me-1"></i>Activity
+            </a>
+
             <span class="badge text-bg-secondary fs-6">
                 @Model.Status
             </span>

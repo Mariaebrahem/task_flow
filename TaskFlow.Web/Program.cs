@@ -18,6 +18,10 @@ using TaskFlow.Services.Tasks.Subtasks;
 using TaskFlow.Services.Tasks.TimeTracking;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
+using TaskFlow.Services.Dashboard;
+using TaskFlow.Services.Notifications;
+using TaskFlow.Web.Hubs;
+using TaskFlow.Web.Notifications;
 
 namespace TaskFlow.Web
 {
@@ -46,6 +50,8 @@ namespace TaskFlow.Web
             builder.Services.AddSingleton<IWebhookSecretProtector, DataProtectionWebhookSecretProtector>();
             builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
             builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
+            builder.Services.AddScoped<INotificationService, NotificationService>();
+            builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();
             builder.Services.AddScoped<IBoardService, BoardService>();
@@ -61,11 +67,18 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<ITimeTrackingService, TimeTrackingService>();
             builder.Services.AddScoped<ISavedFilterService, SavedFilterService>();
 
+            // Broadcast saved notifications to connected users.
+            builder.Services.AddSignalR();
+            builder.Services.AddScoped<NotificationBroadcastInterceptor>();
+
             // Database Configuration
-            builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(
-                    builder.Configuration.GetConnectionString("DefaultConnection")
-                ));
+            builder.Services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
+                options
+                    .UseSqlServer(
+                        builder.Configuration.GetConnectionString("DefaultConnection")
+                    )
+                    .AddInterceptors(
+                        serviceProvider.GetRequiredService<NotificationBroadcastInterceptor>()));
 
             // ASP.NET Core Identity Configuration
             builder.Services
@@ -117,6 +130,8 @@ namespace TaskFlow.Web
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
+
+            app.MapHub<NotificationHub>("/hubs/notifications");
 
             app.Run();
         }

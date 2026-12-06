@@ -22,6 +22,17 @@
             </a>
         }
 
+        @if (Model.CurrentUserRole == WorkspaceRole.Owner ||
+             Model.CurrentUserRole == WorkspaceRole.Admin)
+        {
+            <a asp-controller="Activity"
+               asp-action="Workspace"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-clock-history me-1"></i>Activity
+            </a>
+        }
+
         @if (Model.CanArchive)
         {
             <form asp-action="Archive" asp-route-id="@Model.Id" method="post" class="d-inline"

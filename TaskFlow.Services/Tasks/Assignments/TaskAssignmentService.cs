@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
+using TaskFlow.Services.Activity;
+using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Tasks.Assignments.Models;
 
@@ -152,8 +154,120 @@ public class TaskAssignmentService : ITaskAssignmentService
 
         await _context.TaskAssignees.AddRangeAsync(newAssignees);
 
+        if (idsToRemove.Count > 0 || newAssignees.Count > 0)
+        {
+            var changedUserIds = idsToRemove
+                .Select(assignee => assignee.UserId)
+                .Concat(newAssignees.Select(assignee => assignee.UserId))
+                .Distinct()
+                .ToList();
+
+            var changedUsers = await _context.Users
+                .AsNoTracking()
+                .Where(user => changedUserIds.Contains(user.Id))
+                .Select(user => new
+                {
+                    user.Id,
+                    user.FirstName,
+                    user.LastName,
+                    user.UserName,
+                    user.Email
+                })
+                .ToListAsync();
+
+            var displayNames = changedUsers.ToDictionary(
+                user => user.Id,
+                user => DisplayName(
+                    user.Id,
+                    user.FirstName,
+                    user.LastName,
+                    user.UserName,
+                    user.Email));
+
+            foreach (var removed in idsToRemove)
+            {
+                var name = displayNames.GetValueOrDefault(
+                    removed.UserId,
+                    removed.UserId);
+
+                _context.LogActivity(
+                    actorUserId: userId,
+                    workspaceId: project.Team.WorkspaceId,
+                    projectId: project.Id,
+                    entityType: ActivityEntityTypes.Task,
+                    entityId: task.Id,
+                    actionType: ActivityActionType.Assigned,
+                    description: $"{name} was unassigned from task \"{task.Title}\".",
+                    oldValue: name);
+            }
+
+            foreach (var added in newAssignees)
+            {
+                var name = displayNames.GetValueOrDefault(
+                    added.UserId,
+                    added.UserId);
+
+                _context.LogActivity(
+                    actorUserId: userId,
+                    workspaceId: project.Team.WorkspaceId,
+                    projectId: project.Id,
+                    entityType: ActivityEntityTypes.Task,
+                    entityId: task.Id,
+                    actionType: ActivityActionType.Assigned,
+                    description: $"Task \"{task.Title}\" was assigned to {name}.",
+                    newValue: name);
+            }
+        }
+
+        // Notify only the people who were newly added, never the actor.
+        foreach (var added in newAssignees)
+        {
+            if (added.UserId == userId)
+            {
+                continue;
+            }
+
+            _context.AddNotification(
+                userId: added.UserId,
+                type: NotificationType.Assignment,
+                title: "New task assigned",
+                message: $"You were assigned to \"{task.Title}\".",
+                relatedEntityType: ActivityEntityTypes.Task,
+                relatedEntityId: task.Id,
+                actionUrl: $"/Task/Details/{task.Id}");
+        }
+
         await _context.SaveChangesAsync();
 
         return true;
+    }
+    
+    // Matches how ActivityLogService names the actor: "First Last", then
+    // UserName, then Email, then the raw id as a last resort.
+    private static string DisplayName(
+        string userId,
+        string? firstName,
+        string? lastName,
+        string? userName,
+        string? email)
+    {
+        var name = $"{firstName} {lastName}".Trim();
+
+        if (name.Length > 0)
+        {
+            return name;
+        }
+
+        if (!string.IsNullOrWhiteSpace(userName))
+        {
+            return userName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            return email;
+        }
+
+        return userId;
     }
 }
