@@ -71,7 +71,7 @@
 
             <a asp-action="ArchivedTasks" asp-route-boardId="@Model.Id"
                class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> Archived tasks
+                <i class="bi bi-archive" aria-hidden="true"></i> Task archive
             </a>
 
             @if (Model.CanManage)
@@ -93,8 +93,8 @@
                           method="post"
                           class="d-inline"
                           onsubmit="return confirm('Archive this board? It will be hidden, but its columns and tasks are kept and you can restore it later.');">
-                        <button type="submit" class="btn btn-outline-danger">
-                            <i class="bi bi-archive" aria-hidden="true"></i> Archive board
+                        <button type="submit" class="archive-entry archive-item" aria-label="Archive board" title="Archive board">
+                            <i class="bi bi-archive" aria-hidden="true"></i>
                         </button>
                     </form>
                 }
@@ -266,15 +266,6 @@
                                 </span>
 
                                 <div class="d-flex flex-wrap align-items-center gap-2">
-                                    <a asp-controller="Board"
-                                       asp-action="ArchivedTasks"
-                                       asp-route-boardId="@Model.Id"
-                                       asp-route-boardColumnId="@column.Id"
-                                       class="btn btn-sm btn-outline-secondary"
-                                       title="Archived tasks in @column.Name">
-                                        <i class="bi bi-archive"></i> Archived
-                                    </a>
-
                                     @if (Model.CanAddTask(column.Id))
                                     {
                                         <a asp-controller="Task"

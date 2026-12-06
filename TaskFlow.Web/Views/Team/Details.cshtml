@@ -30,13 +30,10 @@
 
         @if (Model.CanArchive)
         {
-            <a asp-action="Archived" asp-route-workspaceId="@Model.WorkspaceId" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> Archived teams
-            </a>
             <form asp-action="Archive" asp-route-id="@Model.Id" asp-route-workspaceId="@Model.WorkspaceId" method="post" class="d-inline"
                   onsubmit="return confirm('Archive this team? Its projects will be hidden until the team is restored from Archived teams.');">
-                <button type="submit" class="btn btn-outline-warning">
-                    <i class="bi bi-archive me-1" aria-hidden="true"></i>Archive team
+                <button type="submit" class="archive-entry archive-item" aria-label="Archive team" title="Archive team">
+                    <i class="bi bi-archive" aria-hidden="true"></i>
                 </button>
             </form>
         }

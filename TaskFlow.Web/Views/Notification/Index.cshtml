@@ -3,84 +3,76 @@
     ViewData["Title"] = "Notifications";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <div>
-        <h1 class="h2 mb-1">Notifications</h1>
-        <p class="text-muted mb-0">Assignments and updates addressed to you.</p>
-    </div>
-
-    @if (Model.UnreadCount > 0)
-    {
-        <form asp-controller="Notification" asp-action="MarkAllRead" method="post">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-check2-all me-1"></i>Mark all as read
-            </button>
-        </form>
-    }
-</div>
-
-@if (Model.Items.Count == 0)
-{
-    <div class="card shadow-sm">
-        <div class="card-body text-center py-5">
-            <i class="bi bi-bell-slash display-5 text-muted"></i>
-            <p class="text-muted mt-3 mb-0">You have no notifications.</p>
+<div class="overview">
+    <header class="overview-hero">
+        <partial name="_GlassOrnaments" />
+        <div>
+            <h1>Notifications</h1>
+            <p>@(Model.UnreadCount == 0 ? "You’re all caught up." : $"{Model.UnreadCount} unread")</p>
         </div>
-    </div>
-}
-else
-{
-    <div class="card shadow-sm">
-        <ul class="list-group list-group-flush">
+
+        @if (Model.UnreadCount > 0)
+        {
+            <form asp-controller="Notification" asp-action="MarkAllRead" method="post">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
+                </button>
+            </form>
+        }
+    </header>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-bell-slash display-5 text-muted" aria-hidden="true"></i>
+                <p class="text-muted mt-3 mb-0">Assignments and updates will appear here.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <ul class="inbox-list" aria-label="Notifications">
             @foreach (var item in Model.Items)
             {
-                <li class="list-group-item @(item.IsRead ? "" : "bg-light")">
-                    <div class="d-flex flex-wrap justify-content-between gap-3">
-                        <div>
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <span class="badge text-bg-primary">@item.Type</span>
-
-                                @if (!item.IsRead)
-                                {
-                                    <span class="badge text-bg-danger">New</span>
-                                }
-                            </div>
-
-                            <h2 class="h6 mb-1">@item.Title</h2>
-                            <p class="mb-1">@item.Message</p>
-
-                            <small class="text-muted">
-                                @item.CreatedAt.ToLocalTime().ToString("g")
-                            </small>
+                <li class="inbox-item @(item.IsRead ? null : "inbox-item-unread")">
+                    <span class="inbox-icon" aria-hidden="true">
+                        <i class="bi @(item.IsRead ? "bi-bell" : "bi-bell-fill")"></i>
+                    </span>
+                    <div class="inbox-message">
+                        <div class="inbox-meta">
+                            <span>@item.Type</span>
+                            @if (!item.IsRead)
+                            {
+                                <span class="inbox-unread-label">Unread</span>
+                            }
+                            <time datetime="@item.CreatedAt.ToString("O")">@item.CreatedAt.ToLocalTime().ToString("g")</time>
                         </div>
-
-                        <div class="d-flex flex-column align-items-end gap-2">
+                        <h2 class="h6 mb-1">@item.Title</h2>
+                        <p class="mb-0">@item.Message</p>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(item.ActionUrl) || !item.IsRead)
+                    {
+                        <div class="inbox-actions">
                             @if (!string.IsNullOrWhiteSpace(item.ActionUrl))
                             {
-                                <a href="@item.ActionUrl"
-                                   class="btn btn-sm btn-outline-primary">
-                                    Open
+                                <a href="@item.ActionUrl" class="btn btn-sm btn-outline-primary" aria-label="Open: @item.Title">
+                                    Open <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
                                 </a>
                             }
 
                             @if (!item.IsRead)
                             {
-                                <form asp-controller="Notification"
-                                      asp-action="MarkRead"
-                                      asp-route-id="@item.Id"
-                                      method="post">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit"
-                                            class="btn btn-sm btn-outline-secondary">
+                                <form asp-controller="Notification" asp-action="MarkRead" asp-route-id="@item.Id" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Mark as read: @item.Title">
                                         Mark read
                                     </button>
                                 </form>
                             }
                         </div>
-                    </div>
+                    }
                 </li>
             }
         </ul>
-    </div>
-}
+    }
+</div>

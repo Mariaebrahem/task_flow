@@ -376,25 +376,24 @@ h1,h2,h3,.h2,.h3 { letter-spacing: -.04em; }
 .archive-entry {
     display: inline-flex;
     align-items: center;
-    gap: .55rem;
-    padding: .3rem .9rem .3rem .35rem;
-    min-height: 2.85rem;
-    border: 1px solid var(--coral-hover-edge);
-    border-radius: 1.6rem;
+    justify-content: center;
+    gap: .4rem;
+    min-height: 2.75rem;
+    padding: .3rem .7rem;
+    border: 1px solid #d6b7a9;
+    border-radius: .65rem;
     background: var(--paper);
     color: var(--ink);
-    font-weight: 680;
+    font: inherit;
+    font-size: .88rem;
+    font-weight: 650;
     text-decoration: none;
 }
-.archive-entry i {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 2.15rem;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(circle at 34% 22%, var(--paper), var(--coral-pressed));
-    color: var(--coral-ink);
+.archive-entry i { color: var(--coral-ink); }
+.archive-entry.archive-item {
+    width: 2.75rem;
+    padding: 0;
+    font-size: 1rem;
 }
 .archive-entry:is(:hover, :focus-visible) { background: var(--coral-tint); color: var(--ink); }
 .project-meta { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0; }

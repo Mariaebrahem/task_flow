@@ -95,6 +95,26 @@
                 </div>
             }
         </fieldset>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <nav class="workflow-tools" aria-label="Tools for planning and following work">
+                <a asp-controller="AiBuilder" asp-action="Index">
+                    <i class="bi bi-stars" aria-hidden="true"></i>
+                    <strong>AI Builder</strong>
+                    <span>Start a work plan with the assistant.</span>
+                </a>
+                <a asp-controller="Dashboard" asp-action="Index">
+                    <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                    <strong>Dashboard</strong>
+                    <span>Track assigned tasks and project progress.</span>
+                </a>
+                <a asp-controller="Notification" asp-action="Index">
+                    <i class="bi bi-bell" aria-hidden="true"></i>
+                    <strong>Notifications</strong>
+                    <span>Follow assignments and updates.</span>
+                </a>
+            </nav>
+        }
     </section>
     <section id="board" class="board-page" hidden aria-labelledby="board-title">
         <partial name="_BreadcrumbTrail" model="sampleTrail" />

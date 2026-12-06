@@ -1,17 +1,28 @@
 @{
     ViewData["Title"] = "AI Workspace Assistant";
+    var embedded = Context.Request.Query["panel"] == "1";
+    if (embedded)
+    {
+        Layout = "_AssistantPanelLayout";
+    }
 }
 
-<div class="assistant-layout" dir="ltr">
+<div class="assistant-layout @(embedded ? "assistant-embedded" : null)" dir="ltr">
     <aside class="session-sidebar">
-        <button type="button" id="resetChat" class="new-chat-button"><i class="bi bi-plus-lg"></i> New chat</button>
-        <div class="recent-label">RECENT</div>
-        <nav id="sessionList" class="session-list" aria-label="Recent conversations"></nav>
+        <button type="button" id="resetChat" class="new-chat-button" aria-label="New chat"><i class="bi bi-plus-lg"></i> New chat</button>
+        <details class="session-history" open="@(!embedded)">
+            <summary class="recent-label">History</summary>
+            <div class="history-content">
+                <p id="historyStatus" class="history-status" role="status"></p>
+                <nav id="sessionList" class="session-list" aria-label="Recent conversations"></nav>
+                <button type="button" id="retryHistory" class="btn btn-sm btn-outline-secondary d-none">Retry history</button>
+            </div>
+        </details>
     </aside>
 
-    <main class="chat-main">
-        <header class="chat-header">
-            <div class="assistant-mark"><i class="bi bi-stars"></i></div>
+    <section class="chat-main" aria-labelledby="chatTitle">
+        <header class="chat-header @(embedded ? "visually-hidden" : null)">
+            <div class="assistant-mark" aria-hidden="true"><i class="bi bi-chat-dots-fill"></i></div>
             <div>
                 <h1 id="chatTitle">AI Workspace Assistant</h1>
                 <p>Plan, create, and update your TaskFlow workspace with an assistant.</p>
@@ -33,61 +44,63 @@
             <div id="selectedAttachment" class="selected-attachments d-none"></div>
             <p class="composer-hint">Images, PDF, CSV, TXT, MD, JSON or DOCX &bull; up to 6 files, 15 MB each</p>
         </div>
-    </main>
+    </section>
 </div>
 
 <style>
-    .assistant-layout { display: flex; height: calc(100vh - 74px); min-height: 560px; margin: -1rem; background: #fff; color: #202a3a; }
-    .session-sidebar { flex: 0 0 260px; padding: 1.25rem .9rem; border-right: 1px solid #e8ebf0; background: #f8f9fb; overflow-y: auto; }
-    .new-chat-button { display: flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; padding: .75rem; border: 0; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 600; }
-    .new-chat-button:hover { background: #1d4ed8; }
-    .recent-label { margin: 1.6rem .65rem .6rem; color: #8a93a3; font-size: .72rem; font-weight: 700; letter-spacing: .12em; }
+    .assistant-layout { display: flex; width: min(100%, 72rem); margin-inline: auto; height: clamp(30rem, 66dvh, 48rem); overflow: hidden; border: 1px solid var(--coral-hover-edge); border-radius: 1.35rem; background: var(--paper); color: var(--ink); box-shadow: 0 16px 44px #14213d20; }
+    .session-sidebar { flex: 0 0 210px; padding: 1.25rem .9rem; border-inline-end: 1px solid #ffffff30; background: linear-gradient(165deg, var(--ink) 25%, #30374e 72%, #694b52); color: var(--cream); overflow-y: auto; }
+    .new-chat-button { display: flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; padding: .75rem; border: 0; border-radius: 10px; background: var(--coral-action); color: var(--ink); font-weight: 600; }
+    .new-chat-button:hover { background: var(--coral-pressed); }
+    .recent-label { margin: 1.6rem .65rem .6rem; color: var(--cream); font-size: .72rem; font-weight: 700; letter-spacing: .12em; }
     .session-list { display: grid; gap: .3rem; }
     .session-row { display: flex; align-items: center; gap: .25rem; border-radius: 9px; }
-    .session-row:hover, .session-row.active { background: #e9eef8; }
-    .session-item { display: flex; flex: 1; min-width: 0; flex-direction: column; padding: .65rem .75rem; border: 0; border-radius: 9px; background: transparent; color: #344054; text-align: left; }
-    .session-item:hover, .session-item.active { background: #e9eef8; }
+    .session-row:hover, .session-row.active { background: #ffffff1d; }
+    .session-item { display: flex; flex: 1; min-width: 0; flex-direction: column; padding: .65rem .75rem; border: 0; border-radius: 9px; background: transparent; color: var(--cream); text-align: left; }
+    .session-item:hover, .session-item.active { background: #ffffff1d; }
     .session-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
-    .session-item-time { margin-top: .2rem; color: #8a93a3; font-size: .73rem; }
-    .session-delete { flex: 0 0 34px; width: 34px; height: 34px; margin-right: .4rem; border: 0; border-radius: 8px; background: transparent; color: #8a93a3; }
+    .session-item-time { margin-top: .2rem; color: var(--cream); font-size: .73rem; }
+    .session-delete { flex: 0 0 34px; width: 34px; height: 34px; margin-right: .4rem; border: 0; border-radius: 8px; background: transparent; color: var(--cream); }
     .session-delete:hover { background: #fee4e2; color: #b42318; }
-    .chat-main { display: flex; flex: 1; min-width: 0; flex-direction: column; background: #fff; }
-    .chat-header { display: flex; align-items: center; gap: .8rem; min-height: 76px; padding: .9rem 2rem; border-bottom: 1px solid #edf0f4; }
+    .chat-main { display: flex; flex: 1; min-width: 0; flex-direction: column; background: var(--paper); }
+    .chat-header { display: flex; align-items: center; gap: .8rem; min-height: 76px; padding: .9rem 2rem; border-bottom: 1px solid #d9bfb0; background: linear-gradient(115deg, var(--paper), var(--coral-tint)); }
     .chat-header h1 { margin: 0; font-size: 1rem; font-weight: 650; }
-    .chat-header p { margin: .2rem 0 0; color: #778194; font-size: .82rem; }
-    .assistant-mark, .chat-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #326ced, #7997ff); }
-    .chat-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 1.7rem max(1.5rem, calc((100% - 900px) / 2)); background: #fff; }
+    .chat-header p { margin: .2rem 0 0; color: var(--muted); font-size: .82rem; }
+    .assistant-mark, .chat-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; color: var(--ink); background: radial-gradient(circle at 25% 18%, var(--paper), var(--coral-action) 72%); border: 1px solid #e4b5a7; }
+    .chat-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 1.7rem max(1.5rem, calc((100% - 900px) / 2)); background: var(--paper); }
     .chat-message { display: flex; align-items: flex-start; gap: .7rem; margin: 0 auto 1.5rem; max-width: 900px; }
     .chat-message.user { flex-direction: row-reverse; }
     .chat-message.user .chat-avatar { display: none; }
     .message-content { display: flex; max-width: 100%; flex-direction: column; }
-    .chat-bubble { max-width: min(78vw, 700px); padding: .85rem 1rem; border: 1px solid #e8ebf0; border-radius: 16px 16px 16px 4px; background: #f7f8fa; color: #273142; line-height: 1.55; overflow-wrap: anywhere; }
-    .chat-message.user .chat-bubble { border: 0; border-radius: 18px 18px 4px 18px; background: #2563eb; color: #fff; }
-    .chat-bubble a { color: #245cdb; font-weight: 600; }
-    .chat-message.user .chat-bubble a { color: #fff; text-decoration: underline; }
+    .chat-bubble { max-width: min(78vw, 700px); padding: .85rem 1rem; border: 1px solid #ddc9b7; border-radius: 16px 16px 16px 4px; background: var(--cream); color: var(--ink); line-height: 1.55; overflow-wrap: anywhere; }
+    .chat-message.user .chat-bubble { border: 0; border-radius: 18px 18px 4px 18px; background: var(--coral-action); color: var(--ink); }
+    .chat-bubble a { color: var(--coral-ink); font-weight: 600; }
+    .chat-message.user .chat-bubble a { color: var(--ink); text-decoration: underline; }
     .attachment-chip { display: inline-flex; align-items: center; gap: .35rem; margin: .55rem .35rem 0 0; padding: .32rem .58rem; border-radius: 999px; background: rgba(255,255,255,.18); font-size: .78rem; overflow-wrap: anywhere; }
     .assistant-actions { display: grid; gap: .3rem; margin: 0 0 .45rem; color: #13834b; font-size: .8rem; }
     .assistant-action::before { content: '✓'; margin-right: .35rem; font-weight: 800; }
-    .composer-area { padding: .6rem 1.5rem .85rem; border-top: 1px solid #edf0f4; }
-    .chat-composer { display: flex; align-items: center; gap: .7rem; width: min(900px, 100%); min-height: 58px; margin: 0 auto; padding: .45rem .55rem .45rem 1rem; border: 1px solid #dfe3ea; border-radius: 999px; background: #fff; box-shadow: 0 4px 18px rgba(29, 42, 68, .06); }
-    .chat-composer textarea { flex: 1; max-height: 120px; min-height: 30px; resize: none; padding: .45rem 0; border: 0; outline: 0; box-shadow: none; line-height: 1.5; }
-    .chat-composer textarea:focus { box-shadow: none; }
+    .composer-area { padding: .6rem 1.5rem .85rem; border-top: 1px solid #ddc9b7; }
+    .chat-composer { display: flex; align-items: center; gap: .7rem; width: min(900px, 100%); min-height: 58px; margin: 0 auto; padding: .45rem .55rem .45rem 1rem; border: 1px solid #c8a69a; border-radius: 999px; background: var(--paper); box-shadow: 0 4px 18px rgba(29, 42, 68, .06); }
+    .chat-composer textarea { flex: 1; min-width: 0; background: transparent; color: var(--ink); max-height: 120px; min-height: 30px; resize: none; padding: .45rem 0; border: 0; outline: 0; box-shadow: none; line-height: 1.5; }
+    .chat-composer textarea:focus { outline: none; box-shadow: none; }
     .attach-button { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; color: #626d7f; cursor: pointer; }
     .attach-button:hover { background: #f0f3f8; }
-    .send-button { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #2563eb; color: #fff; }
-    .send-button:disabled { background: #a7b9e8; }
+    .send-button { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--coral-action); color: var(--ink); }
+    .send-button:disabled { background: #e5d6cd; }
     .selected-attachments { width: min(860px, 100%); margin: .4rem auto 0; }
     .selected-attachments .attachment-chip { background: #f0f3f8; color: #475467; }
-    .composer-hint { width: min(900px, 100%); margin: .55rem auto 0; color: #8992a1; font-size: .72rem; text-align: center; }
+    .composer-hint { width: min(900px, 100%); margin: .55rem auto 0; color: var(--muted); font-size: .72rem; text-align: center; }
     .typing-indicator { display: flex; align-items: center; gap: 5px; padding: 0 2rem .8rem; color: #697386; }
-    .typing-indicator span { width: 7px; height: 7px; border-radius: 50%; background: #6288ee; animation: typing 1s infinite ease-in-out; }
+    .typing-indicator span { width: 7px; height: 7px; border-radius: 50%; background: var(--coral-edge); animation: typing 1s infinite ease-in-out; }
     .typing-indicator span:nth-child(2) { animation-delay: .15s; }
     .typing-indicator span:nth-child(3) { animation-delay: .3s; margin-left: .35rem; }
     .typing-indicator small { margin-left: .4rem; }
     .chat-status { padding: 0 2rem .5rem; color: #b02a37; }
+    .chat-composer:focus-within { border-color: var(--coral-edge); box-shadow: var(--focus-halo); }
+    @@media (prefers-reduced-motion: reduce) { .typing-indicator span { animation: none; } }
     @@keyframes typing { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
-    @@media (max-width: 700px) { .assistant-layout { height: calc(100vh - 65px); min-height: 500px; margin: -.5rem; } .session-sidebar { flex-basis: 185px; padding: .8rem .55rem; } .chat-header { padding: .7rem; } .chat-header p { display: none; } .chat-messages { padding: 1rem .65rem; } .chat-bubble { max-width: 88%; } .composer-area { padding: .5rem .6rem; } }
-    @@media (max-width: 480px) { .session-sidebar { flex-basis: 68px; padding: .7rem .35rem; } .new-chat-button { font-size: 0; } .new-chat-button i { font-size: 1rem; } .recent-label { text-align: center; font-size: .6rem; } .session-item { padding: .55rem .35rem; } .session-item-title { font-size: .7rem; } .session-item-time { font-size: .62rem; } }
+    @@media (max-width: 700px) { .assistant-layout { height: max(30rem, 72dvh); } .session-sidebar { flex-basis: 185px; padding: .8rem .55rem; } .chat-header { padding: .7rem; } .chat-header p { display: none; } .chat-messages { padding: 1rem .65rem; } .chat-bubble { max-width: 100%; } .message-content { min-width: 0; } .composer-area { padding: .5rem .6rem; } }
+    @@media (max-width: 480px) { .session-sidebar { flex-basis: clamp(5.5rem, 24vw, 7rem); padding: .7rem .35rem; } .new-chat-button { font-size: 0; } .new-chat-button i { font-size: 1rem; } .recent-label { text-align: center; font-size: .6rem; } .session-item { padding: .55rem .35rem; } .session-item-title { font-size: .7rem; } .session-item-time { font-size: .62rem; } }
 </style>
 
 @section Scripts {
@@ -143,6 +156,9 @@
                         link.href = url.href;
                         link.textContent = match[1];
                         link.rel = 'noopener noreferrer';
+                        if (window.top !== window.self) {
+                            link.target = url.origin === window.location.origin ? '_top' : '_blank';
+                        }
                         parent.appendChild(link);
                     } else {
                         appendFormattedText(parent, match[1]);
@@ -204,9 +220,42 @@
                 typingIndicator.classList.toggle('d-none', !busy);
             }
 
+            async function readChatResponse(response, fallback) {
+                if (response.redirected) {
+                    throw new Error('Your session may have expired. Refresh the page and sign in again.');
+                }
+
+                try {
+                    return await response.json();
+                } catch {
+                    throw new Error(fallback);
+                }
+            }
+
             function errorMessage(responseData, fallback) {
                 return responseData && typeof responseData.error === 'string' ? responseData.error : fallback;
             }
+
+            function updateSessionLocation(id) {
+                const url = new URL(window.location.href);
+                if (id) url.searchParams.set('sessionId', id);
+                else url.searchParams.delete('sessionId');
+                window.history.replaceState(null, '', url);
+            }
+
+            const historyStatus = document.getElementById('historyStatus');
+            const retryHistory = document.getElementById('retryHistory');
+
+            function loadHistory() {
+                historyStatus.textContent = '';
+                retryHistory.classList.add('d-none');
+                return loadSessions().catch(() => {
+                    historyStatus.textContent = 'Conversation history is unavailable.';
+                    retryHistory.classList.remove('d-none');
+                });
+            }
+
+            retryHistory.addEventListener('click', loadHistory);
 
             function relativeTime(value) {
                 const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
@@ -221,8 +270,9 @@
             async function loadSessions() {
                 const response = await fetch(sessionsUrl);
                 if (!response.ok) throw new Error('Unable to load conversations.');
-                const sessions = await response.json();
+                const sessions = await readChatResponse(response, 'Unable to load conversations.');
                 sessionList.replaceChildren();
+                if (sessions.length === 0) historyStatus.textContent = 'No saved conversations yet.';
                 sessions.forEach(session => {
                     const row = document.createElement('div');
                     row.className = `session-row${session.id === currentSessionId ? ' active' : ''}`;
@@ -236,7 +286,17 @@
                     time.className = 'session-item-time';
                     time.textContent = relativeTime(session.updatedAt);
                     button.append(title, time);
-                    button.addEventListener('click', () => loadSession(session.id));
+                    button.addEventListener('click', async () => {
+                        try {
+                            await loadSession(session.id);
+                            if (window.top !== window.self) {
+                                sessionList.closest('details').open = false;
+                                messageInput.focus();
+                            }
+                        } catch (error) {
+                            historyStatus.textContent = error.message;
+                        }
+                    });
 
                     const deleteButton = document.createElement('button');
                     deleteButton.type = 'button';
@@ -252,18 +312,18 @@
 
             async function loadSession(id) {
                 const response = await fetch(`${messagesUrl}?sessionId=${encodeURIComponent(id)}`);
-                const data = await response.json();
+                const data = await readChatResponse(response, 'Unable to load this conversation.');
                 if (!response.ok) throw new Error(errorMessage(data, 'Unable to load this conversation.'));
                 currentSessionId = data.id;
                 titleElement.textContent = data.title;
-                window.history.replaceState(null, '', `?sessionId=${encodeURIComponent(data.id)}`);
+                updateSessionLocation(data.id);
                 messagesElement.replaceChildren();
                 data.messages.forEach(message => addMessage(
                     message.role,
                     message.content,
                     message.attachments || [],
                     message.executedActions || []));
-                await loadSessions();
+                await loadHistory();
             }
 
             form.addEventListener('submit', async event => {
@@ -293,22 +353,22 @@
 
                 try {
                     const response = await fetch(sendUrl, { method: 'POST', body });
-                    const data = await response.json();
+                    const data = await readChatResponse(response, 'Unable to send your message.');
                     if (!response.ok) {
                         if (data.reply && data.sessionId) {
                             currentSessionId = data.sessionId;
                             titleElement.textContent = data.sessionTitle || titleElement.textContent;
-                            window.history.replaceState(null, '', `?sessionId=${encodeURIComponent(data.sessionId)}`);
+                            updateSessionLocation(data.sessionId);
                             addMessage('assistant', data.reply);
-                            await loadSessions();
+                            await loadHistory();
                         }
                         throw new Error(errorMessage(data, 'Unable to send your message.'));
                     }
                     currentSessionId = data.sessionId;
                     titleElement.textContent = data.sessionTitle;
-                    window.history.replaceState(null, '', `?sessionId=${encodeURIComponent(data.sessionId)}`);
+                    updateSessionLocation(data.sessionId);
                     addMessage('assistant', data.reply || '', [], data.executedActions || []);
-                    await loadSessions();
+                    await loadHistory();
                 } catch (error) {
                     statusElement.textContent = error.message || 'Something went wrong.';
                 } finally {
@@ -339,7 +399,7 @@
             function resetChat() {
                 currentSessionId = null;
                 titleElement.textContent = 'AI Workspace Assistant';
-                window.history.replaceState(null, '', window.location.pathname);
+                updateSessionLocation(null);
                 messagesElement.replaceChildren();
                 addMessage('assistant', 'مرحبًا! أخبرني بما تريد إنجازه في مساحة العمل. يمكنني إنشاء المشاريع والمهام أو تحديث مشروع موجود، كما يمكنني تحليل الملفات المرفقة.');
                 statusElement.textContent = '';
@@ -347,7 +407,7 @@
                 attachmentInput.value = '';
                 selectedAttachment.replaceChildren();
                 selectedAttachment.classList.add('d-none');
-                loadSessions().catch(error => statusElement.textContent = error.message);
+                loadHistory();
             }
 
             async function deleteSession(id, row) {
@@ -358,13 +418,14 @@
                 body.append('__RequestVerificationToken', token);
                 try {
                     const response = await fetch(deleteSessionUrl, { method: 'POST', body });
-                    const data = await response.json();
+                    const data = await readChatResponse(response, 'Unable to delete this conversation.');
                     if (!response.ok || !data.success)
                         throw new Error(errorMessage(data, 'Unable to delete this conversation.'));
                     if (id === currentSessionId) resetChat();
+                    else await loadHistory();
                 } catch (error) {
                     statusElement.textContent = error.message || 'Unable to delete this conversation.';
-                    await loadSessions();
+                    await loadHistory();
                 }
             }
 
@@ -379,7 +440,7 @@
             } else {
                 addMessage('assistant', 'مرحبًا! أخبرني بما تريد إنجازه في مساحة العمل. يمكنني إنشاء المشاريع والمهام أو تحديث مشروع موجود، كما يمكنني تحليل الملفات المرفقة.');
             }
-            loadSessions().catch(error => statusElement.textContent = error.message);
+            loadHistory();
         })();
     </script>
 }

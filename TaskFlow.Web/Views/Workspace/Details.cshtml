@@ -18,9 +18,6 @@
     </div>
     <div class="section-actions">
         <a asp-controller="Team" asp-action="Index" asp-route-workspaceId="@Model.Id" class="btn btn-primary">View teams <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-        <a asp-action="Archived" class="archive-entry">
-            <i class="bi bi-archive" aria-hidden="true"></i> Archived workspaces
-        </a>
         <a href="#workspace-members" class="btn btn-outline-secondary">Members</a>
 
         @if (Model.CanEdit)
@@ -45,8 +42,8 @@
         {
             <form asp-action="Archive" asp-route-id="@Model.Id" method="post" class="d-inline"
                   onsubmit="return confirm('Archive this workspace? It will be hidden from members until you restore it from Archived workspaces.');">
-                <button type="submit" class="btn btn-outline-warning">
-                    <i class="bi bi-archive me-1" aria-hidden="true"></i>Archive workspace
+                <button type="submit" class="archive-entry archive-item" aria-label="Archive workspace" title="Archive workspace">
+                    <i class="bi bi-archive" aria-hidden="true"></i>
                 </button>
             </form>
         }

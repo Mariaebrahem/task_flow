@@ -26,16 +26,10 @@
         {
             <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="boards" class="btn btn-outline-primary">Back to boards</a>
         }
-        else if (browseBoards)
-        {
-            <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="board-archive" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> Archived boards
-            </a>
-        }
-        else if (!browseTasks)
+        else if (!browseBoards && !browseTasks)
         {
             <a asp-action="ArchivedProjects" asp-route-workspaceId="@workspaceId" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> Archived projects
+                <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
             </a>
         }
         @if (workspaceId.HasValue)

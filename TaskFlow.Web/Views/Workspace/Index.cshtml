@@ -29,16 +29,10 @@
         {
             <a asp-action="Index" asp-route-browse="teams" class="btn btn-outline-primary">Back to teams</a>
         }
-        else if (browseTeams)
-        {
-            <a asp-action="Index" asp-route-browse="team-archive" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> Archived teams
-            </a>
-        }
-        else
+        else if (!browseTeams)
         {
             <a asp-action="Archived" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> Archived workspaces
+                <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
             </a>
             <a asp-action="Create" class="btn btn-primary">Create workspace</a>
         }

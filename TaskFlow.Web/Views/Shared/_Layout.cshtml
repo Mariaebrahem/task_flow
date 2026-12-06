@@ -1,3 +1,14 @@
+@inject Microsoft.AspNetCore.Identity.UserManager<TaskFlow.Data.Entities.ApplicationUser> Users
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var currentUser = signedIn ? await Users.GetUserAsync(User) : null;
+    var accountName = $"{currentUser?.FirstName} {currentUser?.LastName}".Trim();
+    var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : null;
+    var picture = currentUser?.ProfilePictureUrl;
+    var controllerName = ViewContext.RouteData.Values["controller"]?.ToString();
+    var localPicture = !string.IsNullOrWhiteSpace(picture) && Url.IsLocalUrl(picture);
+    var showChat = signedIn && controllerName != "AiBuilder";
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,12 +22,13 @@
     <link rel="stylesheet" href="~/TaskFlow.Web.styles.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/select-menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/product-ui.css" asp-append-version="true" />
 </head>
 <body class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "landing-page" : "product-page")">
     <a class="skip-link" href="#content">Skip to content</a>
     <header>
-        <nav class="navbar navbar-expand-xl navbar-dark workspace-nav" aria-label="Main navigation">
-            <div class="container-fluid">
+        <nav class="navbar navbar-expand-lg navbar-dark workspace-nav" aria-label="Main navigation">
+            <div class="container-fluid workspace-nav-inner">
                 <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
                     <img src="~/brand/taskflow-symbol.png" asp-append-version="true" width="44" height="44" alt="" />
                     <span>TaskFlow</span>
@@ -25,46 +37,21 @@
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div id="navigation" class="navbar-collapse collapse justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Home" asp-action="Index" asp-fragment="work-map">Workflow</a>
-                        </li>
-                    </ul>
-                    <ul class="navbar-nav">
-                        @if (User.Identity?.IsAuthenticated == true)
+                <div id="navigation" class="navbar-collapse collapse">
+                    <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-lg-1">
+                        @if (signedIn)
                         {
-                            <li class="nav-item">
-                                @await Component.InvokeAsync("NotificationBadge")
-                            </li>
                             <li class="nav-item">
                                 <a class="nav-link" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
                             </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Workspace" asp-action="Index">My Workspaces</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="AiBuilder" asp-action="Index">
-                                    <i class="bi bi-stars" aria-hidden="true"></i> AI Builder
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Project" asp-action="MyProjects">My Projects</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards</a>
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="nav-link btn btn-link">Log out</button>
-                                </form>
+                            <li class="nav-item dropdown">
+                                <button type="button" class="nav-link dropdown-toggle work-menu-toggle" data-bs-toggle="dropdown" aria-expanded="false">Work <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index">My workspaces</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects">My projects</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards</a></li>
+                                </ul>
                             </li>
                         }
                         else
@@ -78,11 +65,47 @@
                         }
                     </ul>
                 </div>
+                @if (signedIn)
+                {
+                    <div class="nav-account-tools">
+                        <div class="nav-inbox">
+                            @await Component.InvokeAsync("NotificationBadge")
+                        </div>
+                        <div class="dropdown">
+                            <button type="button" class="account-avatar" data-bs-toggle="dropdown"
+                                    aria-expanded="false" aria-label="Account menu" title="@accountName">
+                                @if (localPicture)
+                                {
+                                    <img src="@Url.Content(picture!)" alt="" />
+                                }
+                                else if (initial is not null)
+                                {
+                                    <span aria-hidden="true">@initial</span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-person" aria-hidden="true"></i>
+                                }
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                @if (accountName.Length > 0)
+                                {
+                                    <li><span class="dropdown-header">@accountName</span></li>
+                                }
+                                <li>
+                                    <form asp-controller="Account" asp-action="Logout" method="post">
+                                        <button type="submit" class="dropdown-item">Log out</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                }
             </div>
         </nav>
     </header>
     <div class="container app-content">
-        @if (ViewContext.RouteData.Values["controller"]?.ToString() is "Workspace" or "Team" or "Project" or "Board" or "Task")
+        @if (ViewContext.RouteData.Values["controller"]?.ToString() is "Workspace" or "Team" or "Project" or "Board" or "Task" or "Dashboard" or "Notification")
         {
             <div class="ambient-orbits" aria-hidden="true">
                 @for (var i = 0; i < 10; i++)
@@ -105,18 +128,30 @@
                 <h2 id="footer-explore">Explore</h2>
                 <a asp-controller="Home" asp-action="Index">Home</a>
                 <a asp-controller="Home" asp-action="Index" asp-fragment="work-map">Workflow map</a>
-                <a asp-controller="Home" asp-action="Index" asp-fragment="board">Sample board</a>
+                @if (!signedIn)
+                {
+                    <a asp-controller="Home" asp-action="Index" asp-fragment="board">Sample board</a>
+                }
             </section>
-            <section aria-labelledby="footer-work">
-                <h2 id="footer-work">Your work</h2>
-                <a asp-controller="Workspace" asp-action="Index">My workspaces</a>
-                <a asp-controller="Project" asp-action="MyProjects">My projects</a>
-                <a asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams by workspace</a>
-                <a asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards by project</a>
-            </section>
+            @if (signedIn)
+            {
+                <section aria-labelledby="footer-work">
+                    <h2 id="footer-work">Your work</h2>
+                    <a asp-controller="Workspace" asp-action="Index">My workspaces</a>
+                    <a asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a>
+                    <a asp-controller="Project" asp-action="MyProjects">My projects</a>
+                    <a asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards</a>
+                </section>
+                <section aria-labelledby="footer-tools">
+                    <h2 id="footer-tools">Tools</h2>
+                    <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                    <a asp-controller="Notification" asp-action="Index">Notifications</a>
+                    <a asp-controller="AiBuilder" asp-action="Index">AI Builder</a>
+                </section>
+            }
             <section aria-labelledby="footer-account">
                 <h2 id="footer-account">Account</h2>
-                @if (User.Identity?.IsAuthenticated == true)
+                @if (signedIn)
                 {
                     <form asp-controller="Account" asp-action="Logout" method="post">
                         <button type="submit" class="footer-action">Log out</button>
@@ -130,13 +165,35 @@
             </section>
         </nav>
     </footer>
+    @if (showChat)
+    {
+        <a class="assistant-launcher" href="#assistant-panel" data-bs-toggle="offcanvas"
+           aria-controls="assistant-panel" aria-label="Open AI chat" title="AI chat">
+            <i class="bi bi-chat-dots-fill" aria-hidden="true"></i>
+        </a>
+        <section class="offcanvas offcanvas-end assistant-panel" tabindex="-1" id="assistant-panel" aria-labelledby="assistant-panel-title">
+            <header class="offcanvas-header">
+                <h2 class="h6 mb-0" id="assistant-panel-title">TaskFlow Assistant</h2>
+                <a asp-controller="AiBuilder" asp-action="Index" class="assistant-expand" aria-label="Open full chat" title="Open full chat">
+                    <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
+                </a>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close chat"></button>
+            </header>
+            <iframe class="assistant-frame" title="AI chat"
+                    data-src="@Url.Action("Index", "AiBuilder", new { panel = 1 })"></iframe>
+        </section>
+    }
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    @if (User.Identity?.IsAuthenticated == true)
+    @if (signedIn)
     {
         <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
         <script src="~/js/notifications.js" asp-append-version="true"></script>
+    }
+    @if (showChat)
+    {
+        <script src="~/js/assistant-panel.js" asp-append-version="true" defer></script>
     }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
