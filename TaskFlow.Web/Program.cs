@@ -23,7 +23,7 @@ namespace TaskFlow.Web
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async System.Threading.Tasks.Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -96,6 +96,12 @@ namespace TaskFlow.Web
             builder.Services.AddControllersWithViews();
 
             var app = builder.Build();
+
+            using (var scope = app.Services.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await dbContext.Database.MigrateAsync();
+            }
 
             // Configure HTTP request pipeline
             if (!app.Environment.IsDevelopment())

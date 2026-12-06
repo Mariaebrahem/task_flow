@@ -21,18 +21,26 @@ public sealed class AiBuilderController : Controller
         @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    private const string MissingGeminiApiKeyError = "مفتاح Gemini:ApiKey غير مضاف في appsettings.json أو User Secrets على هذا الجهاز.";
+
     private readonly IWorkspaceAiPlannerService _plannerService;
     private readonly IWorkspaceAiProvisionerService _provisionerService;
     private readonly ApplicationDbContext _dbContext;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<AiBuilderController> _logger;
 
     public AiBuilderController(
         IWorkspaceAiPlannerService plannerService,
         IWorkspaceAiProvisionerService provisionerService,
-        ApplicationDbContext dbContext)
+        ApplicationDbContext dbContext,
+        IConfiguration configuration,
+        ILogger<AiBuilderController> logger)
     {
         _plannerService = plannerService;
         _provisionerService = provisionerService;
         _dbContext = dbContext;
+        _configuration = configuration;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -52,81 +60,102 @@ public sealed class AiBuilderController : Controller
     [HttpGet]
     public async Task<IActionResult> GetSessions(CancellationToken cancellationToken)
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(userId))
-            return Challenge();
+        try
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return Challenge();
 
-        var sessions = await _dbContext.AiChatSessions.AsNoTracking()
-            .Where(session => session.UserId == userId)
-            .OrderByDescending(session => session.UpdatedAt)
-            .Take(50)
-            .Select(session => new { session.Id, session.Title, session.UpdatedAt })
-            .ToListAsync(cancellationToken);
-        return Ok(sessions);
+            var sessions = await _dbContext.AiChatSessions.AsNoTracking()
+                .Where(session => session.UserId == userId)
+                .OrderByDescending(session => session.UpdatedAt)
+                .Take(50)
+                .Select(session => new { session.Id, session.Title, session.UpdatedAt })
+                .ToListAsync(cancellationToken);
+            return Ok(sessions);
+        }
+        catch (Exception ex)
+        {
+            return CreateInternalErrorResponse(ex, "Failed to load AI chat sessions.");
+        }
     }
 
     [HttpGet]
     public async Task<IActionResult> GetSessionMessages(Guid sessionId, CancellationToken cancellationToken)
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(userId))
-            return Challenge();
-
-        var session = await _dbContext.AiChatSessions.AsNoTracking()
-            .Where(item => item.Id == sessionId && item.UserId == userId)
-            .Select(item => new
-            {
-                item.Id,
-                item.Title,
-                Messages = item.Messages.OrderBy(message => message.CreatedAt).ThenBy(message => message.Id)
-                    .Select(message => new
-                    {
-                        message.Role,
-                        message.Content,
-                        message.ExecutedActionsJson,
-                        message.AttachmentsJson,
-                        message.CreatedAt
-                    }).ToList()
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (session is null)
-            return NotFound();
-
-        return Ok(new
+        try
         {
-            session.Id,
-            session.Title,
-            Messages = session.Messages.Select(message => new
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return Challenge();
+
+            var session = await _dbContext.AiChatSessions.AsNoTracking()
+                .Where(item => item.Id == sessionId && item.UserId == userId)
+                .Select(item => new
+                {
+                    item.Id,
+                    item.Title,
+                    Messages = item.Messages.OrderBy(message => message.CreatedAt).ThenBy(message => message.Id)
+                        .Select(message => new
+                        {
+                            message.Role,
+                            message.Content,
+                            message.ExecutedActionsJson,
+                            message.AttachmentsJson,
+                            message.CreatedAt
+                        }).ToList()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (session is null)
+                return NotFound();
+
+            return Ok(new
             {
-                message.Role,
-                message.Content,
-                ExecutedActions = DeserializeStringArray(message.ExecutedActionsJson),
-                Attachments = DeserializeStringArray(message.AttachmentsJson),
-                message.CreatedAt
-            })
-        });
+                session.Id,
+                session.Title,
+                Messages = session.Messages.Select(message => new
+                {
+                    message.Role,
+                    message.Content,
+                    ExecutedActions = DeserializeStringArray(message.ExecutedActionsJson),
+                    Attachments = DeserializeStringArray(message.AttachmentsJson),
+                    message.CreatedAt
+                })
+            });
+        }
+        catch (Exception ex)
+        {
+            return CreateInternalErrorResponse(ex, "Failed to load AI chat messages.");
+        }
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteSession(Guid sessionId, CancellationToken cancellationToken)
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(userId))
-            return Challenge();
+        try
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return Challenge();
 
-        var session = await _dbContext.AiChatSessions
-            .FirstOrDefaultAsync(item => item.Id == sessionId && item.UserId == userId, cancellationToken);
-        if (session is null)
-            return NotFound();
+            var session = await _dbContext.AiChatSessions
+                .FirstOrDefaultAsync(item => item.Id == sessionId && item.UserId == userId, cancellationToken);
+            if (session is null)
+                return NotFound();
 
-        var messages = await _dbContext.AiChatMessages
-            .Where(message => message.SessionId == sessionId)
-            .ToListAsync(cancellationToken);
-        _dbContext.AiChatMessages.RemoveRange(messages);
-        _dbContext.AiChatSessions.Remove(session);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        return Ok(new { success = true });
+            var messages = await _dbContext.AiChatMessages
+                .Where(message => message.SessionId == sessionId)
+                .ToListAsync(cancellationToken);
+            _dbContext.AiChatMessages.RemoveRange(messages);
+            _dbContext.AiChatSessions.Remove(session);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return Ok(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return CreateInternalErrorResponse(ex, "Failed to delete the AI chat session.");
+        }
     }
 
     [HttpPost]
@@ -139,156 +168,175 @@ public sealed class AiBuilderController : Controller
         [FromForm] List<IFormFile>? attachments,
         CancellationToken cancellationToken)
     {
-        attachments ??= new List<IFormFile>();
-        if (attachments.Count > 6)
-            return BadRequest(new { error = "Attach no more than 6 files per message." });
-        if (string.IsNullOrWhiteSpace(message) && attachments.Count == 0)
-            return BadRequest(new { error = "Enter a message or attach a file." });
-        if (attachments.Any(file => file.Length > 15 * 1024 * 1024))
-            return BadRequest(new { error = "Each attachment must be 15 MB or smaller." });
-        if (attachments.Any(file => file.Length == 0 || !IsAllowedAttachment(file)))
-            return BadRequest(new { error = "Supported attachments are images, PDF, CSV, TXT, MD, JSON, or DOCX." });
-
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(userId))
-            return Challenge();
-
-        AiChatSession session;
-        if (sessionId.HasValue)
-        {
-            var existingSession = await _dbContext.AiChatSessions
-                .FirstOrDefaultAsync(item => item.Id == sessionId.Value && item.UserId == userId, cancellationToken);
-            if (existingSession is null)
-                return NotFound();
-            session = existingSession;
-        }
-        else
-        {
-            var title = string.IsNullOrWhiteSpace(message)
-                ? Path.GetFileName(attachments[0].FileName)
-                : message.Trim();
-            session = new AiChatSession
-            {
-                Id = Guid.NewGuid(),
-                UserId = userId,
-                Title = TrimTitle(title),
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            };
-            _dbContext.AiChatSessions.Add(session);
-        }
-
-        var previousMessages = await _dbContext.AiChatMessages.AsNoTracking()
-            .Where(item => item.SessionId == session.Id)
-            .OrderBy(item => item.CreatedAt)
-            .ThenBy(item => item.Id)
-            .Select(item => new ChatMessageDto { Role = item.Role, Content = item.Content })
-            .ToListAsync(cancellationToken);
-
-        var uploadedFiles = new List<AiFileAttachmentDto>(attachments.Count);
         try
         {
-            foreach (var file in attachments)
-                uploadedFiles.Add(await ReadAttachmentAsync(file, cancellationToken));
-        }
-        catch (Exception ex) when (ex is InvalidDataException or XmlException)
-        {
-            return BadRequest(new { error = $"The DOCX attachment could not be read: {ex.Message}" });
-        }
+            attachments ??= new List<IFormFile>();
+            if (string.IsNullOrWhiteSpace(_configuration["Gemini:ApiKey"]))
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = MissingGeminiApiKeyError });
 
-        var fileNames = uploadedFiles.Select(file => file.FileName).ToList();
-        _dbContext.AiChatMessages.Add(new AiChatMessage
-        {
-            Id = Guid.NewGuid(),
-            SessionId = session.Id,
-            Role = "user",
-            Content = message?.Trim() ?? string.Empty,
-            AttachmentsJson = JsonSerializer.Serialize(fileNames),
-            CreatedAt = DateTime.UtcNow
-        });
-        session.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            if (attachments.Count > 6)
+                return BadRequest(new { error = "Attach no more than 6 files per message." });
+            if (string.IsNullOrWhiteSpace(message) && attachments.Count == 0)
+                return BadRequest(new { error = "Enter a message or attach a file." });
+            if (attachments.Any(file => file.Length > 15 * 1024 * 1024))
+                return BadRequest(new { error = "Each attachment must be 15 MB or smaller." });
+            if (attachments.Any(file => file.Length == 0 || !IsAllowedAttachment(file)))
+                return BadRequest(new { error = "Supported attachments are images, PDF, CSV, TXT, MD, JSON, or DOCX." });
 
-        var workspaceContext = await LoadWorkspaceContextAsync(userId, cancellationToken);
-        var result = await _plannerService.ContinueChatAsync(
-            previousMessages,
-            workspaceContext,
-            message,
-            uploadedFiles,
-            cancellationToken);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return Challenge();
 
-        var executedActions = new List<string>();
-        string? boardUrl = null;
-        string? actionError = null;
-        var assistantReply = RemoveRawIdentifiers(result.AssistantReply, workspaceContext);
-        if (result.Succeeded && result.Blueprint is not null)
-        {
-            var provision = await _provisionerService.ProvisionAsync(result.Blueprint, userId, cancellationToken);
-            var mutationCount = provision.CreatedTasksCount + provision.UpdatedTasksCount +
-                provision.AssignedMembersCount + provision.SentInvitationsCount + provision.CreatedColumnsCount;
-            if (provision.Succeeded && mutationCount > 0 && provision.BoardId.HasValue && provision.ProjectId.HasValue)
+            AiChatSession session;
+            if (sessionId.HasValue)
             {
-                if (result.ActionType == WorkspaceAiActionType.CreateWorkspaceAndProject && provision.WorkspaceId.HasValue)
-                    executedActions.Add($"Created workspace '{result.Blueprint.WorkspaceName}' and project '{result.Blueprint.ProjectName}'");
-                if (provision.CreatedColumnsCount > 0)
-                    executedActions.Add($"Added {provision.CreatedColumnsCount} column(s)");
-                if (provision.CreatedTasksCount > 0)
-                    executedActions.Add($"Added {provision.CreatedTasksCount} task(s) to '{result.Blueprint.ProjectName}'");
-                if (provision.UpdatedTasksCount > 0)
-                    executedActions.Add($"Updated {provision.UpdatedTasksCount} task(s)");
-                if (provision.AssignedMembersCount > 0)
-                    executedActions.Add($"Added {provision.AssignedMembersCount} member(s)");
-                if (provision.SentInvitationsCount > 0)
-                    executedActions.Add($"Invited {provision.SentInvitationsCount} user(s)");
-                assistantReply = BuildVerifiedExecutionReply(result.Blueprint, provision);
-                boardUrl = Url.Action(
-                    nameof(BoardController.Details),
-                    "Board",
-                    new { id = provision.BoardId.Value, projectId = provision.ProjectId.Value });
-                if (!string.IsNullOrWhiteSpace(boardUrl))
-                    assistantReply = $"{assistantReply}\n\n[افتح اللوحة]({boardUrl})";
+                var existingSession = await _dbContext.AiChatSessions
+                    .FirstOrDefaultAsync(item => item.Id == sessionId.Value && item.UserId == userId, cancellationToken);
+                if (existingSession is null)
+                    return NotFound();
+                session = existingSession;
             }
             else
             {
-                actionError = provision.ErrorMessage ?? "لم يتم تنفيذ أي تغييرات على المشروع.";
+                var title = string.IsNullOrWhiteSpace(message)
+                    ? Path.GetFileName(attachments[0].FileName)
+                    : message.Trim();
+                session = new AiChatSession
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = userId,
+                    Title = TrimTitle(title),
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+                _dbContext.AiChatSessions.Add(session);
+            }
+
+            var previousMessages = await _dbContext.AiChatMessages.AsNoTracking()
+                .Where(item => item.SessionId == session.Id)
+                .OrderBy(item => item.CreatedAt)
+                .ThenBy(item => item.Id)
+                .Select(item => new ChatMessageDto { Role = item.Role, Content = item.Content })
+                .ToListAsync(cancellationToken);
+
+            var uploadedFiles = new List<AiFileAttachmentDto>(attachments.Count);
+            try
+            {
+                foreach (var file in attachments)
+                    uploadedFiles.Add(await ReadAttachmentAsync(file, cancellationToken));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or XmlException)
+            {
+                return BadRequest(new { error = $"The DOCX attachment could not be read: {ex.Message}" });
+            }
+
+            var fileNames = uploadedFiles.Select(file => file.FileName).ToList();
+            _dbContext.AiChatMessages.Add(new AiChatMessage
+            {
+                Id = Guid.NewGuid(),
+                SessionId = session.Id,
+                Role = "user",
+                Content = message?.Trim() ?? string.Empty,
+                AttachmentsJson = JsonSerializer.Serialize(fileNames),
+                CreatedAt = DateTime.UtcNow
+            });
+            session.UpdatedAt = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            var workspaceContext = await LoadWorkspaceContextAsync(userId, cancellationToken);
+            var result = await _plannerService.ContinueChatAsync(
+                previousMessages,
+                workspaceContext,
+                message,
+                uploadedFiles,
+                cancellationToken);
+
+            var executedActions = new List<string>();
+            string? boardUrl = null;
+            string? actionError = null;
+            var assistantReply = RemoveRawIdentifiers(result.AssistantReply, workspaceContext);
+            if (result.Succeeded && result.Blueprint is not null)
+            {
+                var provision = await _provisionerService.ProvisionAsync(result.Blueprint, userId, cancellationToken);
+                var mutationCount = provision.CreatedTasksCount + provision.UpdatedTasksCount +
+                    provision.AssignedMembersCount + provision.SentInvitationsCount + provision.CreatedColumnsCount;
+                if (provision.Succeeded && mutationCount > 0 && provision.BoardId.HasValue && provision.ProjectId.HasValue)
+                {
+                    if (result.ActionType == WorkspaceAiActionType.CreateWorkspaceAndProject && provision.WorkspaceId.HasValue)
+                        executedActions.Add($"Created workspace '{result.Blueprint.WorkspaceName}' and project '{result.Blueprint.ProjectName}'");
+                    if (provision.CreatedColumnsCount > 0)
+                        executedActions.Add($"Added {provision.CreatedColumnsCount} column(s)");
+                    if (provision.CreatedTasksCount > 0)
+                        executedActions.Add($"Added {provision.CreatedTasksCount} task(s) to '{result.Blueprint.ProjectName}'");
+                    if (provision.UpdatedTasksCount > 0)
+                        executedActions.Add($"Updated {provision.UpdatedTasksCount} task(s)");
+                    if (provision.AssignedMembersCount > 0)
+                        executedActions.Add($"Added {provision.AssignedMembersCount} member(s)");
+                    if (provision.SentInvitationsCount > 0)
+                        executedActions.Add($"Invited {provision.SentInvitationsCount} user(s)");
+                    assistantReply = BuildVerifiedExecutionReply(result.Blueprint, provision);
+                    boardUrl = Url.Action(
+                        nameof(BoardController.Details),
+                        "Board",
+                        new { id = provision.BoardId.Value, projectId = provision.ProjectId.Value });
+                    if (!string.IsNullOrWhiteSpace(boardUrl))
+                        assistantReply = $"{assistantReply}\n\n[افتح اللوحة]({boardUrl})";
+                }
+                else
+                {
+                    actionError = provision.ErrorMessage ?? "لم يتم تنفيذ أي تغييرات على المشروع.";
+                    assistantReply = actionError;
+                }
+            }
+            else if (!result.Succeeded)
+            {
+                actionError = result.ErrorMessage ?? "The assistant could not process this request.";
                 assistantReply = actionError;
             }
+
+            if (result.Succeeded && result.Blueprint is null &&
+                (assistantReply.Contains("جاري التنفيذ", StringComparison.OrdinalIgnoreCase) ||
+                 assistantReply.Contains("Executing now", StringComparison.OrdinalIgnoreCase)))
+            {
+                assistantReply = "لم يبدأ تنفيذ أي تغيير بعد. أخبرني بالتعديلات التي تريد تطبيقها وسأنفذها مباشرة.";
+            }
+
+            _dbContext.AiChatMessages.Add(new AiChatMessage
+            {
+                Id = Guid.NewGuid(),
+                SessionId = session.Id,
+                Role = "assistant",
+                Content = assistantReply,
+                ExecutedActionsJson = JsonSerializer.Serialize(executedActions),
+                CreatedAt = DateTime.UtcNow
+            });
+            session.UpdatedAt = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (actionError is not null)
+                return BadRequest(new { error = actionError, sessionId = session.Id, sessionTitle = session.Title, reply = assistantReply });
+
+            return Ok(new
+            {
+                sessionId = session.Id,
+                sessionTitle = session.Title,
+                reply = assistantReply,
+                executedActions,
+                boardUrl
+            });
         }
-        else if (!result.Succeeded)
+        catch (Exception ex)
         {
-            actionError = result.ErrorMessage ?? "The assistant could not process this request.";
-            assistantReply = actionError;
+            return CreateInternalErrorResponse(ex, "Failed to process the AI Builder message.");
         }
+    }
 
-        if (result.Succeeded && result.Blueprint is null &&
-            (assistantReply.Contains("جاري التنفيذ", StringComparison.OrdinalIgnoreCase) ||
-             assistantReply.Contains("Executing now", StringComparison.OrdinalIgnoreCase)))
+    private ObjectResult CreateInternalErrorResponse(Exception ex, string operation)
+    {
+        _logger.LogError(ex, "{Operation}", operation);
+        return StatusCode(StatusCodes.Status500InternalServerError, new
         {
-            assistantReply = "لم يبدأ تنفيذ أي تغيير بعد. أخبرني بالتعديلات التي تريد تطبيقها وسأنفذها مباشرة.";
-        }
-
-        _dbContext.AiChatMessages.Add(new AiChatMessage
-        {
-            Id = Guid.NewGuid(),
-            SessionId = session.Id,
-            Role = "assistant",
-            Content = assistantReply,
-            ExecutedActionsJson = JsonSerializer.Serialize(executedActions),
-            CreatedAt = DateTime.UtcNow
-        });
-        session.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        if (actionError is not null)
-            return BadRequest(new { error = actionError, sessionId = session.Id, sessionTitle = session.Title, reply = assistantReply });
-
-        return Ok(new
-        {
-            sessionId = session.Id,
-            sessionTitle = session.Title,
-            reply = assistantReply,
-            executedActions,
-            boardUrl
+            error = ex.InnerException?.Message ?? ex.Message
         });
     }
 
