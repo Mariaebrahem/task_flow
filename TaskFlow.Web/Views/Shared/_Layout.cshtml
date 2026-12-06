@@ -34,6 +34,11 @@
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-controller="Project" asp-action="MyProjects">My Projects</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark fw-semibold" asp-controller="AiBuilder" asp-action="Index">
+                                    <i class="bi bi-stars text-primary"></i> AI Builder
+                                </a>
+                            </li>
                             var displayName = User.FindFirst("name")?.Value ?? User.Identity.Name;
                             <li class="nav-item">
                                 <span class="nav-link text-dark">Hello, @(string.IsNullOrWhiteSpace(displayName) ? "user" : displayName)</span>
