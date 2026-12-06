@@ -1,0 +1,103 @@
+@model IReadOnlyList<TaskFlow.Services.Projects.Models.MyArchivedProjectItem>
+
+@{
+    ViewData["Title"] = "Archived Projects";
+
+    var workspaceId = ViewData["WorkspaceId"] is Guid id ? id : (Guid?)null;
+    var workspaceName = ViewData["WorkspaceName"] as string;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <a asp-action="MyProjects"
+           asp-route-workspaceId="@workspaceId"
+           class="text-decoration-none">
+            &larr; My Projects
+        </a>
+        <h1 class="h2 mt-2 mb-1">Archived Projects</h1>
+        <p class="text-muted mb-0">
+            @(workspaceId.HasValue
+                ? $"Archived projects in {workspaceName}."
+                : "Archived projects from every team you manage.")
+            Nothing is deleted; restore one to make it active again.
+        </p>
+    </div>
+</div>
+
+@if (TempData["Success"] is not null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["Error"] is not null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <h2 class="h4">No archived projects</h2>
+            <p class="text-muted mb-0">
+                @(workspaceId.HasValue
+                    ? "Projects you archive in this workspace will appear here."
+                    : "Projects you archive will appear here, across all your teams.")
+            </p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Project</th>
+                        <th scope="col">Team</th>
+                        <th scope="col">Workspace</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Archived</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var project in Model)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@project.Name</td>
+                            <td>@project.TeamName</td>
+                            <td>@project.WorkspaceName</td>
+                            <td>
+                                <span class="badge text-bg-secondary">@project.Status</span>
+                            </td>
+                            <td>
+                                @(project.ArchivedAt?.ToString("yyyy-MM-dd") ?? "—")
+                            </td>
+                            <td class="text-end">
+                                <form asp-action="Unarchive"
+                                      asp-route-id="@project.Id"
+                                      asp-route-teamId="@project.TeamId"
+                                      asp-route-workspaceId="@project.WorkspaceId"
+                                      asp-route-returnUrl="@Url.Action("ArchivedProjects", "Project", new { workspaceId })"
+                                      method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

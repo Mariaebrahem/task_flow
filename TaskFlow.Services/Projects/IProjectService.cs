@@ -10,8 +10,11 @@ public interface IProjectService
         Guid? expectedWorkspaceId,
         string userId);
 
-    // Every project the user can open, across all workspaces.
-    Task<IReadOnlyList<MyProjectItem>> GetMyProjectsAsync(string userId);
+    // Every project the user can open. When workspaceId is supplied the
+    // result is limited to that workspace.
+    Task<IReadOnlyList<MyProjectItem>> GetMyProjectsAsync(
+        string userId,
+        Guid? workspaceId = null);
 
     Task<ProjectDetails?> GetProjectAsync(
         Guid projectId,
@@ -85,5 +88,11 @@ public interface IProjectService
     Task<IReadOnlyList<ArchivedProjectItem>> GetArchivedProjectsAsync(
         Guid teamId,
         string userId);
+
+    // Archived projects across every team that the user may restore.
+    // Used by the "Archived projects" page linked from My Projects.
+    Task<IReadOnlyList<MyArchivedProjectItem>> GetMyArchivedProjectsAsync(
+        string userId,
+        Guid? workspaceId = null);
 }
 

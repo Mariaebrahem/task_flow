@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Teams.Models;
+using TaskFlow.Services.Workspaces;
+using TaskFlow.Services.Workspaces.Models;
 using TaskFlow.Web.Models;
 using TaskFlow.Data.Enums;
 
@@ -15,24 +17,74 @@ public sealed class ProjectController : Controller
 {
     private readonly IProjectService _projectService;
     private readonly ITeamService _teamService;
+    private readonly IWorkspaceService _workspaceService;
 
     public ProjectController(
         IProjectService projectService,
-        ITeamService teamService)
+        ITeamService teamService,
+        IWorkspaceService workspaceService)
     {
         _projectService = projectService;
         _teamService = teamService;
+        _workspaceService = workspaceService;
     }
 
     [HttpGet]
-    public async Task<IActionResult> MyProjects()
+    public async Task<IActionResult> MyProjects(Guid? workspaceId = null)
     {
         var userId = GetCurrentUserId();
 
         if (userId is null)
             return Challenge();
 
-        var projects = await _projectService.GetMyProjectsAsync(userId);
+        WorkspaceDetails? workspace = null;
+
+        if (workspaceId.HasValue && workspaceId.Value != Guid.Empty)
+        {
+            workspace = await _workspaceService.GetWorkspaceAsync(
+                workspaceId.Value,
+                userId);
+
+            if (workspace is null)
+                return NotFound();
+        }
+
+        var projects = await _projectService.GetMyProjectsAsync(
+            userId,
+            workspace?.Id);
+
+        ViewData["WorkspaceId"] = workspace?.Id;
+        ViewData["WorkspaceName"] = workspace?.Name;
+
+        return View(projects);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ArchivedProjects(Guid? workspaceId = null)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Challenge();
+
+        WorkspaceDetails? workspace = null;
+
+        if (workspaceId.HasValue && workspaceId.Value != Guid.Empty)
+        {
+            workspace = await _workspaceService.GetWorkspaceAsync(
+                workspaceId.Value,
+                userId);
+
+            if (workspace is null)
+                return NotFound();
+        }
+
+        var projects = await _projectService.GetMyArchivedProjectsAsync(
+            userId,
+            workspace?.Id);
+
+        ViewData["WorkspaceId"] = workspace?.Id;
+        ViewData["WorkspaceName"] = workspace?.Name;
 
         return View(projects);
     }
@@ -424,7 +476,11 @@ public sealed class ProjectController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Unarchive(Guid id, Guid teamId, Guid workspaceId)
+    public async Task<IActionResult> Unarchive(
+        Guid id,
+        Guid teamId,
+        Guid workspaceId,
+        string? returnUrl = null)
     {
         var userId = GetCurrentUserId();
 
@@ -433,16 +489,22 @@ public sealed class ProjectController : Controller
 
         var result = await _projectService.UnarchiveProjectAsync(id, userId);
 
-        if (!result.Succeeded)
-        {
-            TempData["Error"] = result.Error ?? "Unable to restore the project.";
+        var succeeded = result.Succeeded;
 
-            return RedirectToAction(nameof(Archived), new { teamId, workspaceId });
+        TempData[succeeded ? "Success" : "Error"] = succeeded
+            ? "Project restored successfully."
+            : result.Error ?? "Unable to restore the project.";
+
+        // The cross-team archived list passes its own URL so a restore
+        // attempt keeps the user there. Existing per-team forms do not.
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return Redirect(returnUrl);
         }
 
-        TempData["Success"] = "Project restored successfully.";
-
-        return RedirectToAction(nameof(Details), new { id });
+        return succeeded
+            ? RedirectToAction(nameof(Details), new { id })
+            : RedirectToAction(nameof(Archived), new { teamId, workspaceId });
     }
 
     [HttpGet]

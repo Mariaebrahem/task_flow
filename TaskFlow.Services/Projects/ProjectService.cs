@@ -79,16 +79,26 @@ public sealed class ProjectService : IProjectService
             .ToListAsync();
     }
 
-    public async Task<IReadOnlyList<MyProjectItem>> GetMyProjectsAsync(string userId)
+    public async Task<IReadOnlyList<MyProjectItem>> GetMyProjectsAsync(
+        string userId,
+        Guid? workspaceId = null)
     {
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Array.Empty<MyProjectItem>();
         }
 
-        return await _dbContext.Projects
+        var query = _dbContext.Projects
             .AsNoTracking()
-            .ReadableBy(userId)
+            .ReadableBy(userId);
+
+        if (workspaceId.HasValue && workspaceId.Value != Guid.Empty)
+        {
+            query = query.Where(project =>
+                project.Team.WorkspaceId == workspaceId.Value);
+        }
+
+        return await query
             .OrderBy(project => project.Team.Workspace.Name)
             .ThenBy(project => project.Team.Name)
             .ThenBy(project => project.Name)
@@ -928,6 +938,54 @@ public sealed class ProjectService : IProjectService
                 project.Description,
                 project.Status,
                 project.UpdatedAt))
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<MyArchivedProjectItem>> GetMyArchivedProjectsAsync(
+        string userId,
+        Guid? workspaceId = null)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<MyArchivedProjectItem>();
+        }
+
+        var query = _dbContext.Projects
+            .AsNoTracking()
+            .Where(project =>
+                project.IsArchived &&
+                !project.Team.IsArchived &&
+                !project.Team.Workspace.IsArchived &&
+                (project.Team.Workspace.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    (member.Role == WorkspaceRole.Owner ||
+                     member.Role == WorkspaceRole.Admin)) ||
+                 project.Members.Any(member =>
+                    member.UserId == userId &&
+                    member.IsActive &&
+                    member.Role == ProjectRole.Manager)));
+
+        if (workspaceId.HasValue && workspaceId.Value != Guid.Empty)
+        {
+            query = query.Where(project =>
+                project.Team.WorkspaceId == workspaceId.Value);
+        }
+
+        return await query
+            .OrderBy(project => project.Team.Workspace.Name)
+            .ThenBy(project => project.Team.Name)
+            .ThenBy(project => project.Name)
+            .Select(project => new MyArchivedProjectItem(
+                project.Id,
+                project.TeamId,
+                project.Team.WorkspaceId,
+                project.Name,
+                project.Description,
+                project.Status,
+                project.UpdatedAt,
+                project.Team.Name,
+                project.Team.Workspace.Name))
             .ToListAsync();
     }
 
