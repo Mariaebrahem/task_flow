@@ -66,6 +66,8 @@ namespace TaskFlow.Web
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddScoped<ITimeTrackingService, TimeTrackingService>();
             builder.Services.AddScoped<ISavedFilterService, SavedFilterService>();
+            builder.Services.AddHttpClient<TaskFlow.Services.AiBuilder.IWorkspaceAiPlannerService, TaskFlow.Services.AiBuilder.WorkspaceAiPlannerService>();
+            builder.Services.AddScoped<TaskFlow.Services.AiBuilder.IWorkspaceAiProvisionerService, TaskFlow.Services.AiBuilder.WorkspaceAiProvisionerService>();
 
             // Broadcast saved notifications to connected users.
             builder.Services.AddSignalR();
