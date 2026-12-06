@@ -1,4 +1,5 @@
 ﻿using TaskFlow.Services.Boards.Models;
+using TaskFlow.Services.Tasks.Assignments.Models;
 using TaskFlow.Services.Tasks.Models;
 
 namespace TaskFlow.Web.Models.Boards;
@@ -29,6 +30,15 @@ public class BoardDetailsViewModel
 
     // The columns the current user may add tasks to.
     public HashSet<Guid> ColumnsOpenToNewTasks { get; set; } = new();
+
+    // Inline assignment on the board.
+    public bool CanManageAssignments { get; set; }
+
+    public IReadOnlyList<TaskAssignmentMember> AssignmentMembers { get; set; }
+        = Array.Empty<TaskAssignmentMember>();
+
+    public IReadOnlyDictionary<Guid, IReadOnlyList<string>> AssigneeIdsByTask { get; set; }
+        = new Dictionary<Guid, IReadOnlyList<string>>();
 
     public bool CanAddTask(Guid columnId) => ColumnsOpenToNewTasks.Contains(columnId);
 }

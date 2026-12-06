@@ -1,0 +1,111 @@
+@model TaskFlow.Web.Models.Boards.ArchivedTaskListViewModel
+
+@{
+    ViewData["Title"] = "Archived Tasks";
+
+    var scope = string.IsNullOrWhiteSpace(Model.ColumnName)
+        ? Model.BoardName
+        : $"{Model.ColumnName} · {Model.BoardName}";
+}
+
+<div class="container-fluid py-4">
+
+    @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, boardId = Model.BoardId, boardName = Model.BoardName })
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <a asp-controller="Board"
+               asp-action="Details"
+               asp-route-id="@Model.BoardId"
+               class="text-decoration-none">
+                &larr; Back to @Model.BoardName
+            </a>
+
+            <h2 class="fw-bold mt-2 mb-1">Archived Tasks</h2>
+            <p class="text-muted mb-0">@scope</p>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] is not null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close"
+                    data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] is not null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close"
+                    data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (Model.Tasks.Count == 0)
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-archive display-5 text-muted"></i>
+                <h3 class="h5 mt-3">No archived tasks</h3>
+                <p class="text-muted mb-0">
+                    Tasks you archive from this @(Model.ColumnName is null ? "board" : "column") will appear here.
+                </p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Task</th>
+                            <th scope="col">Column</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Archived</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var task in Model.Tasks)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@task.Title</td>
+                                <td>@task.ColumnName</td>
+                                <td>
+                                    <span class="badge bg-secondary">@task.Priority</span>
+                                </td>
+                                <td>@(task.ArchivedAt?.ToString("yyyy-MM-dd") ?? "—")</td>
+                                <td class="text-end">
+                                    @if (task.CanRestore)
+                                    {
+                                        <form asp-controller="Board"
+                                              asp-action="RestoreTask"
+                                              asp-route-id="@task.Id"
+                                              asp-route-boardId="@Model.BoardId"
+                                              asp-route-boardColumnId="@Model.BoardColumnId"
+                                              method="post">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit"
+                                                    class="btn btn-outline-primary btn-sm">
+                                                <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">View only</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

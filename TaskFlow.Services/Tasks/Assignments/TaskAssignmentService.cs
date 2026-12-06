@@ -81,6 +81,101 @@ public class TaskAssignmentService : ITaskAssignmentService
         };
     }
 
+    public async Task<BoardAssignmentOptions?> GetBoardAssignmentOptionsAsync(
+        Guid boardId,
+        string userId)
+    {
+        if (boardId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        var board = await _context.Boards
+            .AsNoTracking()
+            .Where(item => item.Id == boardId && !item.IsArchived)
+            .Select(item => new
+            {
+                item.Id,
+                item.ProjectId
+            })
+            .SingleOrDefaultAsync();
+
+        if (board is null)
+        {
+            return null;
+        }
+
+        var canRead = await _context.Projects
+            .ReadableBy(userId)
+            .AnyAsync(project => project.Id == board.ProjectId);
+
+        if (!canRead)
+        {
+            return null;
+        }
+
+        var canManage = await _context.Projects
+            .ManageableBy(userId)
+            .AnyAsync(project => project.Id == board.ProjectId);
+
+        // Same eligibility rule as the task details form: active project
+        // members who are not Viewers.
+        var members = await _context.ProjectMembers
+            .AsNoTracking()
+            .Where(member =>
+                member.ProjectId == board.ProjectId &&
+                member.IsActive &&
+                member.Role != ProjectRole.Viewer)
+            .Select(member => new
+            {
+                member.UserId,
+                member.User.UserName,
+                member.User.Email
+            })
+            .ToListAsync();
+
+        var memberItems = members
+            .Select(member => new TaskAssignmentMember
+            {
+                UserId = member.UserId,
+                DisplayName = member.UserName ?? member.Email ?? member.UserId,
+                Email = member.Email,
+                IsAssigned = false
+            })
+            .OrderBy(member => member.DisplayName)
+            .ToList();
+
+        var assigneeRows = await _context.TaskAssignees
+            .AsNoTracking()
+            .Where(assignee =>
+                assignee.Task.BoardColumn.BoardId == board.Id &&
+                !assignee.Task.IsArchived)
+            .Select(assignee => new
+            {
+                assignee.TaskId,
+                assignee.UserId
+            })
+            .ToListAsync();
+
+        var assigneesByTask = assigneeRows
+            .GroupBy(row => row.TaskId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group
+                    .Select(row => row.UserId)
+                    .ToList());
+
+        return new BoardAssignmentOptions
+        {
+            BoardId = board.Id,
+            ProjectId = board.ProjectId,
+            CanManageAssignments = canManage,
+            Members = memberItems,
+            AssigneeIdsByTask = assigneesByTask
+        };
+    }
+
     public async Task<bool> UpdateAssigneesAsync(
         Guid taskId,
         string userId,
