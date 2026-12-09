@@ -48,6 +48,7 @@
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok || result.success !== true) {
+                console.error('Board move request failed:', result.error || response.statusText || response.status);
                 showError(result.error || 'The task could not be moved. Reload the board and try again.');
                 return false;
             }
@@ -62,7 +63,8 @@
                 changedLane.querySelector('[data-task-unit]').textContent = count === 1 ? 'task' : 'tasks';
             }
             return true;
-        } catch {
+        } catch (error) {
+            console.error('Moving a board card failed:', error);
             showError('The move could not be confirmed. Reload the board to check the task’s position.');
             return false;
         } finally {
@@ -70,6 +72,23 @@
             board.removeAttribute('aria-busy');
         }
     }
+
+    function openMoveDialog(button) {
+        if (isSaving()) return;
+        selectedCard = button?.matches('.kanban-card') ? button : button?.closest('.kanban-card');
+        if (!selectedCard) return;
+        dialog.querySelector('[data-move-title]').textContent = selectedCard.dataset.archiveTitle;
+        columnPicker.value = selectedCard.closest('.board-lane').dataset.boardColumn;
+        updatePositions();
+        dialog.showModal();
+    }
+
+    window.openKanbanMoveDialog = openMoveDialog;
+    window.moveKanbanCardToColumn = async (card, columnId) => {
+        const lane = lanes.find(item => item.dataset.boardColumn === columnId);
+        if (!lane || !card) return false;
+        return move(card, lane, null);
+    };
 
     function updatePositions() {
         const lane = lanes[columnPicker.selectedIndex];
@@ -90,11 +109,7 @@
     board.addEventListener('click', event => {
         const button = event.target.closest('[data-move-task]');
         if (!button || isSaving()) return;
-        selectedCard = button.closest('.kanban-card');
-        dialog.querySelector('[data-move-title]').textContent = selectedCard.dataset.archiveTitle;
-        columnPicker.value = selectedCard.closest('.board-lane').dataset.boardColumn;
-        updatePositions();
-        dialog.showModal();
+        openMoveDialog(button);
     });
     columnPicker.addEventListener('change', updatePositions);
     dialog.querySelector('form').addEventListener('submit', async event => {
@@ -106,7 +121,8 @@
         dialog.close();
         if (await move(card, lane, before)) {
             status.textContent = card.dataset.archiveTitle + ' moved to ' + lane.dataset.columnName + '.';
-            card.querySelector('[data-move-task]').focus();
+            window.dispatchEvent(new CustomEvent('taskflow:task-moved', { detail: { taskId: card.dataset.taskId } }));
+            card.querySelector('[data-move-task]')?.focus();
         }
     });
 

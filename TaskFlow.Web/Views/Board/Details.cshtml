@@ -190,7 +190,8 @@
     <div class="board-lanes"
          id="kanban-board"
          data-can-move="@(canMoveTasks ? "true" : "false")"
-         data-move-url="@Url.Action("MoveTask", "Board")">
+         data-move-url="@Url.Action("MoveTask", "Board")"
+         data-reorder-url="@Url.Action("ReorderColumns", "Board", new { boardId = Model.Id })">
 
         @if (orderedColumns.Count == 0)
         {
@@ -265,22 +266,14 @@
                                     <span data-task-unit>@(columnTasks.Count == 1 ? "task" : "tasks")</span>
                                 </span>
 
-                                <div class="d-flex flex-wrap align-items-center gap-2">
-                                    @if (Model.CanAddTask(column.Id))
-                                    {
-                                        <a asp-controller="Task"
-                                           asp-action="Create"
-                                           asp-route-boardColumnId="@column.Id"
-                                           class="btn btn-sm btn-primary">
-                                            <i class="bi bi-plus-lg"></i> Add Task
-                                        </a>
-                                    }
-                                </div>
+                                <button class="list-actions-trigger" type="button" aria-label="List actions" aria-expanded="false" data-list-actions-trigger>
+                                    <i class="bi bi-three-dots" aria-hidden="true"></i>
+                                </button>
                             </div>
 
                             <div class="kanban-dropzone stack lane-tasks">
 
-                                <p class="kanban-empty lane-empty">No tasks yet</p>
+                                <p class="kanban-empty lane-empty">No cards yet</p>
 
                                 @foreach (var task in columnTasks.OrderBy(t => t.Position))
                                 {
@@ -288,34 +281,56 @@
                                              id="task-@task.Id" data-task-id="@task.Id" data-archive-title="@task.Title"
                                              tabindex="-1" aria-label="@task.Title">
                                         <div class="card-body">
+                                            @if (task.Labels.Count > 0)
+                                            {
+                                                <div class="task-card-labels" aria-label="Labels">
+                                                    @foreach (var label in task.Labels)
+                                                    {
+                                                        <span class="task-label-pill" style="--label-color:@label.Color">@label.Name</span>
+                                                    }
+                                                </div>
+                                            }
+
+                                            <button type="button" class="task-quick-edit-trigger" aria-label="Quick card actions" title="Quick card actions">
+                                                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                            </button>
 
                                             <div class="d-flex justify-content-between align-items-start">
-                                                <h6 class="fw-semibold mb-2">
+                                                <h6 class="fw-semibold mb-2 task-card-title">
                                                     <a asp-controller="Task"
                                                        asp-action="Details"
                                                        asp-route-id="@task.Id"
+                                                       asp-route-modal="true"
+                                                       data-task-modal
+                                                       data-task-modal-url="@Url.Action("Details", "Task", new { id = task.Id, modal = true })"
                                                        draggable="false"
                                                        class="text-decoration-none">
                                                         @task.Title
                                                     </a>
                                                 </h6>
-
                                                 <span class="badge bg-success" data-task-completed hidden="@(!task.IsCompleted)">Completed</span>
                                             </div>
 
-                                            <div class="mb-2">
-                                                <span class="badge bg-secondary">
-                                                    Priority · @task.Priority
-                                                </span>
-                                            </div>
+                                            <span class="badge bg-secondary task-priority">@task.Priority</span>
 
-                                            @if (task.DueDate.HasValue)
-                                            {
-                                                <small class="text-muted">
-                                                    <i class="bi bi-calendar-event"></i>
-                                                    Due: @task.DueDate.Value.ToShortDateString()
-                                                </small>
-                                            }
+                                            <div class="task-card-meta">
+                                                @if (task.ChecklistTotal > 0)
+                                                {
+                                                    <span title="Checklist progress"><i class="bi bi-check2-square"></i> @task.ChecklistDone/@task.ChecklistTotal</span>
+                                                }
+                                                @if (task.SubtasksCount > 0)
+                                                {
+                                                    <span class="task-card-count-badge" title="Subtasks"><i class="bi bi-list-nested"></i> @task.SubtasksDone/@task.SubtasksCount</span>
+                                                }
+                                                @if (task.CommentsCount > 0)
+                                                {
+                                                    <span class="task-card-count-badge" title="Comments and replies"><i class="bi bi-chat-left-text"></i> @task.CommentsCount</span>
+                                                }
+                                                @if (task.DueDate.HasValue)
+                                                {
+                                                    <span title="Due date"><i class="bi bi-calendar-event"></i> @task.DueDate.Value.ToShortDateString()</span>
+                                                }
+                                            </div>
 
                                             @{
                                                 var assignedIds = Model.AssigneeIdsByTask.TryGetValue(
@@ -329,101 +344,94 @@
                                                     .ToList();
                                             }
 
-                                            @if (assignedMembers.Count > 0)
-                                            {
-                                                <div class="d-flex flex-wrap gap-1 mt-2">
-                                                    @foreach (var member in assignedMembers)
-                                                    {
-                                                        <span class="badge rounded-pill text-bg-light border"
-                                                              title="@member.DisplayName">
-                                                            @Initials(member.DisplayName)
-                                                        </span>
-                                                    }
-                                                </div>
-                                            }
-
-                                            <div class="d-flex flex-wrap gap-2 mt-3">
-                                                <a asp-controller="Task"
-                                                   asp-action="Details"
-                                                   asp-route-id="@task.Id"
-                                                   draggable="false"
-                                                   class="btn btn-sm btn-outline-secondary">
-                                                    Details
-                                                </a>
-
-                                                @if (task.CanEdit)
+                                            <div class="task-card-meta task-assignees">
+                                                @foreach (var member in assignedMembers)
                                                 {
-                                                    <a asp-controller="Task"
-                                                       asp-action="Edit"
-                                                       asp-route-id="@task.Id"
-                                                       draggable="false"
-                                                       class="btn btn-sm btn-outline-primary">
-                                                        Edit
-                                                    </a>
-
-                                                    <partial name="_ArchiveTaskButton" model="task.Id" />
-                                                }
-                                                @if (canMoveTasks)
-                                                {
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-move-task
-                                                            aria-haspopup="dialog" aria-label="Move task: @task.Title" hidden>
-                                                        Move task
-                                                    </button>
+                                                    <span class="task-avatar" title="@member.DisplayName">@Initials(member.DisplayName)</span>
                                                 }
                                             </div>
 
-                                            @if (Model.CanManageAssignments &&
-                                                 Model.AssignmentMembers.Count > 0)
-                                            {
-                                                <details class="mt-3">
-                                                    <summary class="small text-primary"
-                                                             style="cursor: pointer;">
-                                                        Assign
-                                                    </summary>
-
-                                                    <form asp-controller="Board"
-                                                          asp-action="UpdateTaskAssignees"
-                                                          method="post"
-                                                          class="mt-2">
+                                            <div class="task-card-quick-panel" aria-label="Card actions" hidden>
+                                                @if (task.CanEdit)
+                                                {
+                                                    <form asp-controller="Task" asp-action="Edit" method="post" class="task-inline-title-form" data-async-task-form>
                                                         @Html.AntiForgeryToken()
-                                                        <input type="hidden" name="boardId" value="@Model.Id" />
-                                                        <input type="hidden" name="taskId" value="@task.Id" />
-
-                                                        @foreach (var member in Model.AssignmentMembers)
-                                                        {
-                                                            <div class="form-check">
-                                                                <input class="form-check-input"
-                                                                       type="checkbox"
-                                                                       name="selectedUserIds"
-                                                                       value="@member.UserId"
-                                                                       id="assign-@task.Id-@member.UserId"
-                                                                       checked="@assignedIds.Contains(member.UserId)" />
-                                                                <label class="form-check-label small"
-                                                                       for="assign-@task.Id-@member.UserId">
-                                                                    @member.DisplayName
-                                                                </label>
+                                                        <input type="hidden" name="Id" value="@task.Id" />
+                                                        <input type="hidden" name="BoardColumnId" value="@task.BoardColumnId" />
+                                                        <input type="hidden" name="Description" value="@task.Description" />
+                                                        <input type="hidden" name="Priority" value="@task.Priority" />
+                                                        <input type="hidden" name="StartDate" value="@task.StartDate?.ToString("yyyy-MM-dd")" />
+                                                        <input type="hidden" name="DueDate" value="@task.DueDate?.ToString("yyyy-MM-dd")" />
+                                                        <input type="hidden" name="EstimatedMinutes" value="@task.EstimatedMinutes" />
+                                                        <input type="hidden" name="RowVersionBase64" value="@Convert.ToBase64String(task.RowVersion)" />
+                                                        <div class="task-editor-card">
+                                                            <label class="visually-hidden" for="quick-title-@task.Id">Card title</label>
+                                                            <textarea class="task-editor-title" id="quick-title-@task.Id" name="Title" rows="3" maxlength="200" required dir="auto">@task.Title</textarea>
+                                                            <div class="task-editor-meta" aria-label="Card details">
+                                                                <span>@task.Priority</span>
+                                                                @if (task.DueDate.HasValue) { <span><i class="bi bi-calendar-event"></i> @task.DueDate.Value.ToShortDateString()</span> }
+                                                                @if (task.ChecklistTotal > 0) { <span><i class="bi bi-check2-square"></i> @task.ChecklistDone/@task.ChecklistTotal</span> }
+                                                                @if (task.CommentsCount > 0) { <span><i class="bi bi-chat"></i> @task.CommentsCount</span> }
                                                             </div>
-                                                        }
-
-                                                        <button type="submit"
-                                                                class="btn btn-sm btn-primary mt-2">
-                                                            Save
-                                                        </button>
+                                                        </div>
+                                                        <button type="submit" class="task-editor-save">Save</button>
                                                     </form>
-                                                </details>
-                                            }
+                                                }
+                                                <div class="task-floating-actions" aria-label="Card actions">
+                                                    <a asp-controller="Task" asp-action="Details" asp-route-id="@task.Id" asp-route-modal="true"
+                                                       data-editor-section="" data-task-modal-url="@Url.Action("Details", "Task", new { id = task.Id, modal = true })"
+                                                       class="task-editor-action"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open card</a>
+                                                    <button type="button" class="task-editor-action" data-editor-section="labels"><i class="bi bi-tag" aria-hidden="true"></i> Edit labels</button>
+                                                    <button type="button" class="task-editor-action" data-editor-section="assignments"><i class="bi bi-people" aria-hidden="true"></i> Change members</button>
+                                                    <button type="button" class="task-editor-action" data-editor-section="dates"><i class="bi bi-calendar3" aria-hidden="true"></i> Edit dates</button>
+                                                    @if (canMoveTasks)
+                                                    {
+                                                        <button type="button" class="task-editor-action" data-editor-move><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Move</button>
+                                                    }
+                                                    @if (task.CanEdit)
+                                                    {
+                                                        <form asp-controller="TaskDuplicate" asp-action="Duplicate" method="post">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="taskId" value="@task.Id" />
+                                                            <button type="submit" class="task-editor-action"><i class="bi bi-copy" aria-hidden="true"></i> Copy card</button>
+                                                        </form>
+                                                    }
+                                                    <button type="button" class="task-editor-action" data-copy-task-link="@Url.Action("Details", "Task", new { id = task.Id }, Context.Request.Scheme)"><i class="bi bi-link-45deg" aria-hidden="true"></i> Copy link</button>
+                                                    @if (task.CanEdit)
+                                                    {
+                                                        <partial name="_ArchiveTaskButton" model="task.Id" />
+                                                    }
+                                                </div>
+                                            </div>
 
                                         </div>
                                     </article>
                                 }
                             </div>
+                            @if (Model.CanAddTask(column.Id))
+                            {
+                                <div class="quick-add-card">
+                                    <button type="button" class="quick-add-trigger"><i class="bi bi-plus-lg"></i> Add a card</button>
+                                    <form asp-controller="Task" asp-action="Create" method="post" class="quick-add-form" hidden>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="BoardColumnId" value="@column.Id" />
+                                        <label class="visually-hidden" for="quick-add-@column.Id">Card title</label>
+                                        <textarea class="form-control" id="quick-add-@column.Id" name="Title" rows="2" maxlength="200" required placeholder="Enter a title for this card..."></textarea>
+                                        <input type="hidden" name="Priority" value="Medium" />
+                                        <div class="d-flex gap-2 mt-2">
+                                            <button type="submit" class="btn btn-primary btn-sm">Add card</button>
+                                            <button type="button" class="btn btn-light btn-sm quick-add-cancel" aria-label="Cancel">×</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            }
 
                         </div>
 
                         <!-- Column management -->
                         @if (Model.CanManage)
                         {
-                            <div class="kanban-column-tools mt-3">
+                            <div class="kanban-column-tools mt-3 collapse" id="column-tools-@column.Id">
 
                                 <!-- Reorder column -->
                                 <div class="d-flex justify-content-between align-items-center mb-2">
@@ -572,6 +580,30 @@
 
     </div>
 
+    <div id="task-editor-backdrop" class="task-editor-backdrop" hidden></div>
+    <div id="board-action-toast" class="board-action-toast" role="status" aria-live="polite" hidden></div>
+    <div id="list-actions-popover" class="list-actions-popover" role="dialog" aria-labelledby="list-actions-title" hidden>
+        <header class="list-actions-header">
+            <h2 id="list-actions-title">List actions</h2>
+            <button type="button" class="list-actions-close" aria-label="Close">×</button>
+        </header>
+        <div class="list-actions-items">
+            <button type="button" data-list-action="add"><i class="bi bi-plus-lg"></i> Add card</button>
+            <button type="button" data-list-action="copy"><i class="bi bi-copy"></i> Copy list</button>
+            <button type="button" data-list-action="move"><i class="bi bi-arrow-left-right"></i> Move list</button>
+            <button type="button" data-list-action="move-cards"><i class="bi bi-box-arrow-right"></i> Move all cards in this list</button>
+            <button type="button" data-list-action="archive-cards"><i class="bi bi-archive"></i> Archive all cards in this list</button>
+            <button type="button" data-list-action="archive-list"><i class="bi bi-archive-fill"></i> Archive this list</button>
+        </div>
+    </div>
+    <div class="modal fade task-details-modal" id="taskDetailsModal" tabindex="-1" aria-label="Task details" aria-hidden="true" data-bs-backdrop="true" data-bs-keyboard="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-body p-0" id="task-details-content" aria-live="polite"></div>
+            </div>
+        </div>
+    </div>
+
     @if (canMoveTasks)
     {
         <dialog id="kanban-move-dialog" class="kanban-move-dialog" aria-labelledby="kanban-move-title">
@@ -601,4 +633,5 @@
 @section Scripts {
     <script src="~/js/card-interaction.js" asp-append-version="true" defer></script>
     <script src="~/js/kanban.js" asp-append-version="true" defer></script>
+    <script src="~/js/board-quick-actions.js" asp-append-version="true" defer></script>
 }
