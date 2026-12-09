@@ -15,7 +15,8 @@ public sealed class NotificationService : INotificationService
 
     public async Task<IReadOnlyList<NotificationItem>> GetNotificationsAsync(
         string userId,
-        int take = 50)
+        int take = 50,
+        bool unreadOnly = false)
     {
         if (string.IsNullOrWhiteSpace(userId))
         {
@@ -26,12 +27,19 @@ public sealed class NotificationService : INotificationService
 
         var now = DateTime.UtcNow;
 
-        return await _dbContext.Notifications
+        var query = _dbContext.Notifications
             .AsNoTracking()
             .Where(notification =>
                 notification.UserId == userId &&
                 (notification.ExpiresAt == null ||
-                 notification.ExpiresAt > now))
+                 notification.ExpiresAt > now));
+
+        if (unreadOnly)
+        {
+            query = query.Where(notification => !notification.IsRead);
+        }
+
+        return await query
             .OrderByDescending(notification => notification.CreatedAt)
             .Take(take)
             .Select(notification => new NotificationItem(
@@ -115,5 +123,32 @@ public sealed class NotificationService : INotificationService
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(notification => notification.IsRead, true)
                 .SetProperty(notification => notification.ReadAt, (DateTime?)now));
+    }
+
+    public async Task<bool> DeleteAsync(
+        Guid notificationId,
+        string userId)
+    {
+        if (notificationId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return false;
+        }
+
+        var notification = await _dbContext.Notifications
+            .SingleOrDefaultAsync(notification =>
+                notification.Id == notificationId &&
+                notification.UserId == userId);
+
+        if (notification is null)
+        {
+            return false;
+        }
+
+        _dbContext.Notifications.Remove(notification);
+
+        await _dbContext.SaveChangesAsync();
+
+        return true;
     }
 }

@@ -5,6 +5,7 @@ using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Activity;
 using TaskFlow.Services.Boards.Models;
+using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Projects.Models;
 using TaskEntity = TaskFlow.Data.Entities.Task;
@@ -907,6 +908,7 @@ public sealed class BoardService : IBoardService
 
         var task = await _dbContext.Tasks
             .Include(item => item.BoardColumn)
+            .Include(item => item.Assignees)
             .SingleOrDefaultAsync(item =>
                 item.Id == taskId && !item.IsArchived);
 
@@ -1049,6 +1051,54 @@ public sealed class BoardService : IBoardService
                     description: $"Task \"{task.Title}\" moved from \"{sourceColumn.Name}\" to \"{targetColumn.Name}\".",
                     oldValue: sourceColumn.Name,
                     newValue: targetColumn.Name);
+
+                var recipients = NotificationRecipients.Excluding(
+                    task.Assignees
+                        .Select(assignee => assignee.UserId)
+                        .Append(task.CreatedByUserId),
+                    userId);
+
+                if (recipients.Count > 0)
+                {
+                    var actorName = await NotificationRecipients.DisplayNameAsync(
+                        _dbContext,
+                        userId);
+
+                    NotificationType type;
+                    string title;
+                    string message;
+
+                    if (!sourceColumn.IsCompleted && targetColumn.IsCompleted)
+                    {
+                        type = NotificationType.TaskCompleted;
+                        title = "Task completed";
+                        message = $"{actorName} completed \"{task.Title}\".";
+                    }
+                    else if (sourceColumn.IsCompleted && !targetColumn.IsCompleted)
+                    {
+                        type = NotificationType.TaskReopened;
+                        title = "Task reopened";
+                        message = $"{actorName} reopened \"{task.Title}\".";
+                    }
+                    else
+                    {
+                        type = NotificationType.TaskStatus;
+                        title = "Task moved";
+                        message = $"{actorName} moved \"{task.Title}\" from \"{sourceColumn.Name}\" to \"{targetColumn.Name}\".";
+                    }
+
+                    foreach (var recipientId in recipients)
+                    {
+                        _dbContext.AddNotification(
+                            userId: recipientId,
+                            type: type,
+                            title: title,
+                            message: message,
+                            relatedEntityType: ActivityEntityTypes.Task,
+                            relatedEntityId: task.Id,
+                            actionUrl: $"/Task/Details/{task.Id}");
+                    }
+                }
             }
 
             await _dbContext.SaveChangesAsync();

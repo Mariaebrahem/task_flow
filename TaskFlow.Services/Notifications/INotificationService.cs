@@ -8,7 +8,8 @@ public interface INotificationService
     // excluded. Unknown or empty users get an empty list.
     Task<IReadOnlyList<NotificationItem>> GetNotificationsAsync(
         string userId,
-        int take = 50);
+        int take = 50,
+        bool unreadOnly = false);
 
     // Unread and unexpired notifications for the user.
     Task<int> GetUnreadCountAsync(string userId);
@@ -20,4 +21,8 @@ public interface INotificationService
     // Marks every unread, unexpired notification of the user as read and
     // returns the number of rows changed.
     Task<int> MarkAllAsReadAsync(string userId);
+
+    // Only the owner may delete a notification. Returns false when the
+    // notification does not exist or belongs to someone else.
+    Task<bool> DeleteAsync(Guid notificationId, string userId);
 }

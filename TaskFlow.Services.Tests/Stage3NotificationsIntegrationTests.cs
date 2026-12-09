@@ -42,7 +42,9 @@ public sealed class Stage3NotificationsIntegrationTests
                 });
             }
             await context.SaveChangesAsync();
-            Assert.Equal(5, await context.Notifications.CountAsync());
+            Assert.Equal(
+                Enum.GetValues<NotificationType>().Length,
+                await context.Notifications.CountAsync());
         }
         catch (Exception exception) { originalException = exception; throw; }
         finally { await Stage3TestData.CleanupAsync(transaction, originalException); }
