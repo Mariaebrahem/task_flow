@@ -1,0 +1,65 @@
+.kanban-dropzone {
+    align-content: start;
+}
+
+.kanban-dropzone:has(> .kanban-card) > .kanban-empty,
+.kanban-dropzone:has(> .marker) > .kanban-empty {
+    display: none;
+}
+
+.kanban-ready:not([aria-busy]) .kanban-card {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.kanban-ready .kanban-card h6 a {
+    cursor: inherit;
+}
+
+.kanban-ready[aria-busy] .kanban-card {
+    cursor: progress;
+}
+
+.kanban-card:focus-within,
+.kanban-card:hover {
+    background-color: color-mix(in srgb, var(--stage) 24%, var(--cream));
+}
+
+.kanban-column-description {
+    color: #d9dfeb;
+}
+
+.kanban-column-tools .form-control {
+    color: var(--ink);
+}
+
+.kanban-column-tools summary {
+    color: var(--cream);
+}
+
+.kanban-column-tools summary:hover {
+    color: var(--coral-pressed);
+}
+
+.kanban-move-dialog {
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: clamp(1rem, 4vw, 1.75rem);
+    border: 1px solid #deae9e;
+    border-radius: 1.2rem;
+    background: var(--paper);
+    box-shadow: 0 1.4rem 3.4rem #14213d40;
+    color: var(--ink);
+}
+
+.kanban-move-dialog::backdrop {
+    background: #14213d8a;
+    backdrop-filter: blur(3px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .kanban-card {
+        transition: background-color .18s ease, border-color .18s ease;
+    }
+}

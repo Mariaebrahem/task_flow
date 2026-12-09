@@ -5,14 +5,15 @@
 
 <div class="container py-4">
 
-    <div class="mb-4">
-        <a asp-action="Index" asp-route-projectId="@Model.ProjectId" asp-route-teamId="@Model.TeamId" class="text-decoration-none">&larr; Boards in @Model.ProjectName</a>
-        <h1 class="h2 mt-2 mb-1">Archived Boards</h1>
-        <p class="text-muted mb-0">
-            Archived boards are hidden everywhere else, but their columns and tasks are kept.
-            Workspace Owners, Admins and Project Managers can restore them.
-        </p>
-    </div>
+    @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, current = "Archived boards" })
+    <header class="section-banner mb-4">
+        <partial name="_GlassOrnaments" />
+        <div>
+            <h1 class="h2 mb-1">Archived boards</h1>
+            <p class="text-muted mb-0">Restoring a board in @Model.ProjectName brings back its columns and active tasks.</p>
+        </div>
+        <a asp-action="Index" asp-route-projectId="@Model.ProjectId" asp-route-teamId="@Model.TeamId" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Active boards</a>
+    </header>
 
     @if (TempData["SuccessMessage"] is not null)
     {
@@ -39,7 +40,7 @@
             @foreach (var board in Model.Boards)
             {
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="card h-100 shadow-sm">
+                    <div class="card glass-card h-100">
                         <div class="card-body d-flex flex-column">
                             <h2 class="h5">@board.Name</h2>
                             <p class="text-muted flex-grow-1">
@@ -53,8 +54,8 @@
                                 }
                             </p>
                             <form asp-action="Unarchive" asp-route-id="@board.Id" asp-route-projectId="@Model.ProjectId" asp-route-teamId="@Model.TeamId" method="post" class="text-end">
-                                <button type="submit" class="btn btn-outline-primary btn-sm">
-                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore
                                 </button>
                             </form>
                         </div>

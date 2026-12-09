@@ -1,0 +1,12 @@
+@model Guid
+
+<form asp-controller="Task"
+      asp-action="Archive"
+      asp-route-id="@Model"
+      method="post"
+      onsubmit="return confirm('Archive this task? You can find it under Archived tasks on its board.');">
+    @Html.AntiForgeryToken()
+    <button type="submit" class="btn btn-sm btn-outline-warning">
+        <i class="bi bi-archive" aria-hidden="true"></i> Archive task
+    </button>
+</form>

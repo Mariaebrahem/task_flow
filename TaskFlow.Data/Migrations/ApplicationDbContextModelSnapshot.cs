@@ -316,6 +316,72 @@ namespace TaskFlow.Data.Migrations
                     b.ToTable("ActivityLogs", (string)null);
                 });
 
+            modelBuilder.Entity("TaskFlow.Data.Entities.AiChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AttachmentsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExecutedActionsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId", "CreatedAt");
+
+                    b.ToTable("AiChatMessages", t =>
+                        {
+                            t.HasCheckConstraint("CK_AiChatMessages_Role", "[Role] IN ('user', 'assistant')");
+                        });
+                });
+
+            modelBuilder.Entity("TaskFlow.Data.Entities.AiChatSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "UpdatedAt");
+
+                    b.ToTable("AiChatSessions");
+                });
+
             modelBuilder.Entity("TaskFlow.Data.Entities.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -1905,6 +1971,28 @@ namespace TaskFlow.Data.Migrations
                     b.Navigation("Workspace");
                 });
 
+            modelBuilder.Entity("TaskFlow.Data.Entities.AiChatMessage", b =>
+                {
+                    b.HasOne("TaskFlow.Data.Entities.AiChatSession", "Session")
+                        .WithMany("Messages")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("TaskFlow.Data.Entities.AiChatSession", b =>
+                {
+                    b.HasOne("TaskFlow.Data.Entities.ApplicationUser", "User")
+                        .WithMany("AiChatSessions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TaskFlow.Data.Entities.Attachment", b =>
                 {
                     b.HasOne("TaskFlow.Data.Entities.TaskComment", "TaskComment")
@@ -2463,6 +2551,11 @@ namespace TaskFlow.Data.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("TaskFlow.Data.Entities.AiChatSession", b =>
+                {
+                    b.Navigation("Messages");
+                });
+
             modelBuilder.Entity("TaskFlow.Data.Entities.ApplicationUser", b =>
                 {
                     b.Navigation("AIAnalysisSessions");
@@ -2472,6 +2565,8 @@ namespace TaskFlow.Data.Migrations
                     b.Navigation("AIRecommendationsRequested");
 
                     b.Navigation("ActivityLogs");
+
+                    b.Navigation("AiChatSessions");
 
                     b.Navigation("AssignedTasks");
 

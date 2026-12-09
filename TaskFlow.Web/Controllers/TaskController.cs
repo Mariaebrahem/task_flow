@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using TaskFlow.Services.Tasks;
 using TaskFlow.Services.Tasks.Models;
+using TaskFlow.Services.Boards;
 using TaskFlow.Web.Models.Tasks;
 using System.Security.Claims;
 using TaskFlow.Services.Tasks.Assignments;
@@ -19,6 +20,7 @@ namespace TaskFlow.Web.Controllers;
 public class TaskController : Controller
 {
     private readonly ITaskService _taskService;
+    private readonly IBoardService _boardService;
     private readonly ITaskAssignmentService _taskAssignmentService;
     private readonly ITaskCommentService _taskCommentService;
     private readonly IChecklistService _checklistService;
@@ -28,6 +30,7 @@ public class TaskController : Controller
 
     public TaskController(
         ITaskService taskService,
+        IBoardService boardService,
         ITaskAssignmentService taskAssignmentService,
         ITaskCommentService taskCommentService,
         IChecklistService checklistService,
@@ -36,6 +39,7 @@ public class TaskController : Controller
         ITimeTrackingService timeService)
     {
         _taskService = taskService;
+        _boardService = boardService;
         _taskAssignmentService = taskAssignmentService;
         _taskCommentService = taskCommentService;
         _checklistService = checklistService;
@@ -72,7 +76,7 @@ public class TaskController : Controller
     }
 
     // GET: /Task/Details/{id}
-    public async Task<IActionResult> Details(Guid id, int commentPage = 1)
+    public async Task<IActionResult> Details(Guid id, int commentPage = 1, bool modal = false)
     {
         var userId = GetCurrentUserId();
 
@@ -96,8 +100,16 @@ public class TaskController : Controller
         ViewBag.Subtasks = await _subtaskService.GetAsync(id, userId);
         ViewBag.Labels = await _labelService.GetForTaskAsync(id, userId);
         ViewBag.Time = await _timeService.GetTaskTimeAsync(id, userId);
+        ViewBag.IsModal = modal;
+        if (modal)
+        {
+            var board = await _boardService.GetBoardAsync(task.BoardId, task.ProjectId, userId);
+            ViewBag.BoardColumns = board?.Columns ?? Array.Empty<TaskFlow.Services.Boards.Models.BoardColumnItem>();
+        }
 
-        return View(task);
+        return modal
+            ? PartialView("_TaskDetailsModal", task)
+            : View(task);
     }
 
     // GET: /Task/Create?boardColumnId=...

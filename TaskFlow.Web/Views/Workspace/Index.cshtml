@@ -1,20 +1,43 @@
 @model TaskFlow.Web.Models.WorkspaceListViewModel
+@using TaskFlow.Services.Workspaces
 @{
-    ViewData["Title"] = "My Workspaces";
+    var browseTeams = Context.Request.Query["browse"] == "teams";
+    var browseArchivedTeams = Context.Request.Query["browse"] == "team-archive";
+    var browseArchivedProjects = Context.Request.Query["browse"] == "project-archive";
+    var workspaces = browseArchivedTeams
+        ? Model.Workspaces.Where(workspace => WorkspaceManagementRules.CanEdit(workspace.Role)).ToArray()
+        : Model.Workspaces;
+    ViewData["Title"] = browseArchivedProjects ? "Archived projects"
+        : browseArchivedTeams ? "Archived teams by workspace"
+        : browseTeams ? "Teams by workspace" : "My Workspaces";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<header class="section-banner mb-4">
+    <partial name="_GlassOrnaments" />
     <div>
-        <h1 class="h2 mb-1">My Workspaces</h1>
-        <p class="text-muted mb-0">Workspaces where you are an active member.</p>
+        <h1 class="h2 mb-1">@ViewData["Title"]</h1>
+        <p class="text-muted mb-0">@(browseArchivedProjects ? "Choose the workspace that contains the project’s team."
+            : browseArchivedTeams ? "Choose a workspace to see its archived teams."
+            : browseTeams ? "Choose a workspace to see its teams." : "Open a workspace to manage its teams and members.")</p>
     </div>
-    <div class="d-flex gap-2">
-        <a asp-action="Archived" class="btn btn-outline-secondary">
-            <i class="bi bi-archive me-1"></i>Archived
-        </a>
-        <a asp-action="Create" class="btn btn-primary">Create workspace</a>
+    <div class="section-actions">
+        @if (browseArchivedProjects)
+        {
+            <a asp-controller="Project" asp-action="MyProjects" class="btn btn-outline-primary">Back to My Projects</a>
+        }
+        else if (browseArchivedTeams)
+        {
+            <a asp-action="Index" asp-route-browse="teams" class="btn btn-outline-primary">Back to teams</a>
+        }
+        else if (!browseTeams)
+        {
+            <a asp-action="Archived" class="archive-entry">
+                <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
+            </a>
+            <a asp-action="Create" class="btn btn-primary">Create workspace</a>
+        }
     </div>
-</div>
+</header>
 
 @if (TempData["Success"] is not null)
 {
@@ -32,34 +55,69 @@
     </div>
 }
 
-@if (Model.Workspaces.Count == 0)
+@if (workspaces.Count == 0)
 {
     <div class="card border-0 shadow-sm">
         <div class="card-body text-center py-5">
-            <h2 class="h4">No workspaces yet</h2>
-            <p class="text-muted">Create your first workspace to start organizing your work.</p>
-            <a asp-action="Create" class="btn btn-primary">Create workspace</a>
+            <h2 class="h4">@(browseArchivedTeams ? "No team archives available" : "No workspaces yet")</h2>
+            @if (browseArchivedProjects)
+            {
+                <p class="text-muted mb-0">A project archive is available under its active workspace and team.</p>
+            }
+            else if (browseArchivedTeams)
+            {
+                <p class="text-muted mb-0">Workspace owners and admins can open its team archive.</p>
+            }
+            else if (browseTeams)
+            {
+                <p class="text-muted mb-0">Join or create a workspace to find its teams.</p>
+            }
+            else
+            {
+                <p class="text-muted">Create your first workspace to start organizing your work.</p>
+                <a asp-action="Create" class="btn btn-primary">Create workspace</a>
+            }
         </div>
     </div>
 }
 else
 {
     <div class="row g-4">
-        @foreach (var workspace in Model.Workspaces)
+        @foreach (var workspace in workspaces)
         {
             <div class="col-12 col-md-6 col-lg-4">
-                <div class="card h-100 shadow-sm">
-                    <div class="card-body d-flex flex-column">
+                <article class="card glass-card h-100">
+                    <div class="card-body d-flex flex-column gap-2">
+                        <i class="bi bi-grid-1x2 workspace-card-icon" aria-hidden="true"></i>
                         <h2 class="h5 card-title">@workspace.Name</h2>
-                        <p class="card-text text-muted flex-grow-1">
-                            @(string.IsNullOrWhiteSpace(workspace.Description) ? "No description provided." : workspace.Description)
-                        </p>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="badge text-bg-secondary">@workspace.Role</span>
-                            <a asp-action="Details" asp-route-id="@workspace.Id" class="btn btn-outline-primary btn-sm">Open</a>
+                        @if (!string.IsNullOrWhiteSpace(workspace.Description))
+                        {
+                            <p class="text-muted mb-0">@workspace.Description</p>
+                        }
+                        <span class="badge text-bg-secondary align-self-start">@workspace.Role</span>
+                        <div class="section-actions mt-auto pt-2">
+                            @if (browseArchivedProjects)
+                            {
+                                <a asp-controller="Team" asp-action="Index" asp-route-workspaceId="@workspace.Id" asp-route-browse="project-archive" class="btn btn-primary">Choose a team</a>
+                            }
+                            else if (!browseArchivedTeams)
+                            {
+                                @if (!browseTeams)
+                                {
+                                    <a asp-action="Details" asp-route-id="@workspace.Id" class="btn btn-primary">Open workspace</a>
+                                }
+                                <a asp-controller="Team" asp-action="Index" asp-route-workspaceId="@workspace.Id" class="btn @(browseTeams ? "btn-primary" : "btn-outline-primary")">View teams</a>
+                            }
+                            @if (browseArchivedTeams)
+                            {
+                                <a asp-controller="Team" asp-action="Archived" asp-route-workspaceId="@workspace.Id"
+                                   class="btn btn-outline-primary">
+                                    <i class="bi bi-archive" aria-hidden="true"></i> Archived teams
+                                </a>
+                            }
                         </div>
                     </div>
-                </div>
+                </article>
             </div>
         }
     </div>

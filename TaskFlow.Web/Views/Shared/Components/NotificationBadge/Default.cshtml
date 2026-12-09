@@ -1,16 +1,17 @@
 ﻿@model int
 
 <a id="notification-bell"
-   class="nav-link text-dark position-relative"
+   class="nav-link position-relative"
    asp-controller="Notification"
    asp-action="Index"
    title="Notifications"
-   aria-label="Notifications">
-    <i class="bi bi-bell"></i>
+   aria-label="@(Model > 0 ? $"Notifications, {Model} unread" : "Notifications")">
+    <i class="bi bi-bell" aria-hidden="true"></i>
 
     @* Always rendered so the SignalR client can update it; hidden at zero. *@
     <span id="notification-badge"
-          class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger @(Model > 0 ? "" : "d-none")">
+          aria-hidden="true"
+          class="notification-count badge rounded-pill @(Model > 0 ? "" : "d-none")">
         @(Model > 99 ? "99+" : Model.ToString())
     </span>
 </a>

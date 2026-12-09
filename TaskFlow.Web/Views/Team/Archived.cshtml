@@ -3,14 +3,15 @@
     ViewData["Title"] = "Archived Teams";
 }
 
-<div class="mb-4">
-    <a asp-action="Index" asp-route-workspaceId="@Model.WorkspaceId" class="text-decoration-none">&larr; Teams in @Model.WorkspaceName</a>
-    <h1 class="h2 mt-2 mb-1">Archived Teams</h1>
-    <p class="text-muted mb-0">
-        Archived teams and their projects are hidden everywhere else, but nothing is deleted.
-        Workspace Owners and Admins can restore them.
-    </p>
-</div>
+@await Component.InvokeAsync("Breadcrumbs", new { workspaceId = Model.WorkspaceId, current = "Archived teams" })
+<header class="section-banner mb-4">
+    <partial name="_GlassOrnaments" />
+    <div>
+        <h1 class="h2 mb-1">Archived teams</h1>
+        <p class="text-muted mb-0">Workspace owners and admins can restore teams from @Model.WorkspaceName.</p>
+    </div>
+    <a asp-action="Index" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Active teams</a>
+</header>
 
 @if (TempData["Success"] is not null)
 {
@@ -43,7 +44,7 @@ else
         @foreach (var team in Model.Teams)
         {
             <div class="col-12 col-md-6 col-lg-4">
-                <div class="card h-100 shadow-sm">
+                <div class="card glass-card h-100">
                     <div class="card-body d-flex flex-column">
                         <h2 class="h5">@team.Name</h2>
                         <p class="text-muted flex-grow-1">
@@ -54,8 +55,8 @@ else
                             <p class="small text-muted mb-2">Archived @team.ArchivedAt.Value.ToString("yyyy-MM-dd") (UTC)</p>
                         }
                         <form asp-action="Unarchive" asp-route-id="@team.Id" asp-route-workspaceId="@Model.WorkspaceId" method="post" class="text-end">
-                            <button type="submit" class="btn btn-outline-primary btn-sm">
-                                <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore
                             </button>
                         </form>
                     </div>

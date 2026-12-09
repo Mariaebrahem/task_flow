@@ -8,19 +8,70 @@
 @using TaskFlow.Services.Tasks.Assignments.Models
 
 @{
+    var isModal = ViewBag.IsModal is true;
+    Layout = isModal ? null : "_Layout";
     ViewData["Title"] = "Task Details";
+    var taskSections = new[]
+    {
+        (Target: "assignments", Label: "Assignees", Available: ViewBag.AssignmentDetails is not null),
+        (Target: "labels", Label: "Labels", Available: ViewBag.Labels is not null),
+        (Target: "time", Label: "Time Tracker", Available: ViewBag.Time is not null),
+        (Target: "checklist", Label: "Checklist", Available: ViewBag.Checklist is not null),
+        (Target: "subtasks", Label: "Subtasks", Available: ViewBag.Subtasks is not null),
+        (Target: "comments", Label: "Comments", Available: ViewBag.Comments is not null)
+    };
 }
 
-<div class="container mt-4">
-    @await Component.InvokeAsync("Breadcrumbs", new { boardColumnId = Model.BoardColumnId, current = Model.Title })
+@if (isModal)
+{
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+}
+<div class="container mt-4 task-details-root @(isModal ? "task-modal-page" : string.Empty)">
+    @if (!isModal)
+    {
+        @await Component.InvokeAsync("Breadcrumbs", new { boardColumnId = Model.BoardColumnId, current = Model.Title })
+    }
 
- 
-    <div class="card shadow-sm">
+    <header class="section-banner mb-4">
+        <partial name="_GlassOrnaments" />
+        <div>
+            <p class="section-type"><i class="bi bi-card-checklist" aria-hidden="true"></i> In list · @Model.ColumnName</p>
+            @if (Model.CanEdit)
+            {
+                <form asp-action="Edit" method="post" class="task-title-editor">
+                    <input type="hidden" name="Id" value="@Model.Id" />
+                    <input type="hidden" name="BoardColumnId" value="@Model.BoardColumnId" />
+                    <input type="hidden" name="Description" value="@Model.Description" />
+                    <input type="hidden" name="Priority" value="@Model.Priority" />
+                    <input type="hidden" name="StartDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="DueDate" value="@Model.DueDate?.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="EstimatedMinutes" value="@Model.EstimatedMinutes" />
+                    <input type="hidden" name="RowVersionBase64" value="@Convert.ToBase64String(Model.RowVersion)" />
+                    <label class="visually-hidden" for="task-title-edit">Task title</label>
+                    <input id="task-title-edit" class="form-control form-control-plaintext h2 mb-0" name="Title" value="@Model.Title" maxlength="200" required />
+                    <button class="btn btn-primary btn-sm" type="submit">Save</button>
+                </form>
+            }
+            else
+            {
+                <h1 class="h2 mb-0">@Model.Title</h1>
+            }
+        </div>
+        <div class="section-actions">
+            <a asp-controller="Board" asp-action="Details" asp-route-id="@Model.BoardId" class="btn btn-outline-primary">Open board</a>
+            <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@Model.ProjectId" class="btn btn-outline-primary">Project tasks</a>
+        </div>
+    </header>
 
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">Task Details</h4>
+    <div class="task-details-layout">
+        <div class="card shadow-sm task-overview" id="task-overview">
 
-            <div class="d-flex gap-2">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0">Task details</h2>
+
+            <div class="d-flex flex-wrap gap-2">
                 @if (Model.CanEdit)
                 {
                     <a asp-action="Edit"
@@ -28,6 +79,9 @@
                        class="btn btn-primary btn-sm">
                         Edit Task
                     </a>
+                    <div>
+                        <partial name="_ArchiveTaskButton" model="Model.Id" />
+                    </div>
                 }
                 <form asp-controller="TaskDuplicate" asp-action="Duplicate" method="post">
                     <input type="hidden" name="taskId" value="@Model.Id" />
@@ -65,11 +119,7 @@
             }
 
             @* Task Information *@
-            <h3>@Model.Title</h3>
-
-            <hr />
-
-            <dl class="row">
+            <dl class="row" id="task-schedule">
 
                 <dt class="col-sm-3">Description</dt>
                 <dd class="col-sm-9">
@@ -141,90 +191,92 @@
                 </p>
             }
 
-            @* Task Assignments *@
-            @{
-                var assignments =
-                    ViewBag.AssignmentDetails as TaskAssignmentDetails;
-            }
+                </div>
+            </div>
 
-            @if (assignments != null)
-            {
-                <hr />
-
-                <h4>Task Assignments</h4>
-
-                @if (assignments.Members.Count == 0)
-                {
-                    <p>No eligible project members are available.</p>
-                }
-                else if (assignments.CanManageAssignments)
-                {
-                    <form asp-controller="Task"
-                          asp-action="UpdateAssignees"
-                          method="post">
-
-                        @Html.AntiForgeryToken()
-
-                        <input type="hidden"
-                               name="TaskId"
-                               value="@assignments.TaskId" />
-
-                        <p>Select the members assigned to this task:</p>
-
-                        @foreach (var member in assignments.Members)
+            <aside class="task-detail-sidebar" aria-label="Task actions and details">
+                <nav class="task-detail-tools" aria-label="Task tools">
+                    <h2 class="h6">Actions</h2>
+                    <a class="btn btn-sm btn-outline-secondary" href="#task-schedule"><i class="bi bi-calendar-event"></i> Dates</a>
+                    @foreach (var taskSection in taskSections.Where(item => item.Available))
+                    {
+                        var icon = taskSection.Target == "assignments" ? "bi-people" : taskSection.Target == "labels" ? "bi-tag" : taskSection.Target == "checklist" ? "bi-check2-square" : taskSection.Target == "time" ? "bi-clock" : taskSection.Target == "subtasks" ? "bi-list-nested" : "bi-chat";
+                        if (taskSection.Target is "labels" or "time")
                         {
-                            <div class="form-check mb-2">
-
-                                <input class="form-check-input"
-                                       type="checkbox"
-                                       name="SelectedUserIds"
-                                       value="@member.UserId"
-                                       id="member_@member.UserId"
-                                       checked="@member.IsAssigned" />
-
-                                <label class="form-check-label"
-                                       for="member_@member.UserId">
-
-                                    @member.DisplayName
-
-                                    @if (!string.IsNullOrEmpty(member.Email))
-                                    {
-                                        <small class="text-muted">
-                                            (@member.Email)
-                                        </small>
-                                    }
-
-                                </label>
-                            </div>
+                            <button class="btn btn-sm btn-outline-secondary text-start" type="button" data-bs-toggle="collapse" data-bs-target="#@taskSection.Target-content">
+                                <i class="bi @icon"></i> @taskSection.Label
+                            </button>
                         }
-
-                        <button type="submit"
-                                class="btn btn-primary mt-2">
-                            Save Assignments
+                        else
+                        {
+                            <a class="btn btn-sm btn-outline-secondary" href="#@taskSection.Target"><i class="bi @icon"></i> @taskSection.Label</a>
+                        }
+                    }
+                    @if (isModal)
+                    {
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-board-move-task="@Model.Id">
+                            <i class="bi bi-arrow-left-right"></i> Move
                         </button>
+                    }
+                    else
+                    {
+                        <a class="btn btn-sm btn-outline-secondary" asp-controller="Board" asp-action="Details" asp-route-id="@Model.BoardId">
+                            <i class="bi bi-arrow-left-right"></i> Move on board
+                        </a>
+                    }
+                </nav>
 
-                    </form>
+                @{
+                    var assignments = ViewBag.AssignmentDetails as TaskAssignmentDetails;
                 }
-                else
+                @if (assignments != null)
                 {
-                    <h6>Assigned Members</h6>
-
-                    <ul>
-                        @foreach (var member in assignments.Members.Where(m => m.IsAssigned))
-                        {
-                            <li>@member.DisplayName</li>
-                        }
-                    </ul>
+                    <section class="card shadow-sm" id="assignments">
+                        <div class="card-header"><h4 class="h6 mb-0">Task Assignments</h4></div>
+                        <div class="card-body">
+                            @if (assignments.Members.Count == 0)
+                            {
+                                <p class="mb-0">No eligible project members are available.</p>
+                            }
+                            else if (assignments.CanManageAssignments)
+                            {
+                                <form asp-controller="Task" asp-action="UpdateAssignees" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="TaskId" value="@assignments.TaskId" />
+                                    <p>Select the members assigned to this task:</p>
+                                    @foreach (var member in assignments.Members)
+                                    {
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input" type="checkbox" name="SelectedUserIds" value="@member.UserId" id="member_@member.UserId" checked="@member.IsAssigned" />
+                                            <label class="form-check-label" for="member_@member.UserId">
+                                                @member.DisplayName
+                                                @if (!string.IsNullOrEmpty(member.Email))
+                                                {
+                                                    <small class="text-muted">(@member.Email)</small>
+                                                }
+                                            </label>
+                                        </div>
+                                    }
+                                    <button type="submit" class="btn btn-primary mt-2">Save Assignments</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <h6>Assigned Members</h6>
+                                <ul class="mb-0">
+                                    @foreach (var member in assignments.Members.Where(m => m.IsAssigned))
+                                    {
+                                        <li>@member.DisplayName</li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </section>
                 }
-            }
 
-        </div>
-    </div>
-
-
-    @{
-        var labels = ViewBag.Labels as TaskLabelsDetails;
-    }
+                @{
+                    var labels = ViewBag.Labels as TaskLabelsDetails;
+                }
 
     @if (labels != null)
     {
@@ -234,7 +286,7 @@
                 <span class="badge bg-secondary">@labels.SelectedIds.Count</span>
             </div>
 
-            <div class="card-body">
+            <div class="card-body collapse" id="labels-content">
 
                 @* Chips of the labels on this task *@
                 <div class="d-flex flex-wrap gap-2 mb-3">
@@ -334,28 +386,18 @@
                         </div>
                     }
 
-                    <form asp-controller="TaskLabel" asp-action="Create" method="post" class="mt-2">
+                    <form asp-controller="TaskLabel" asp-action="Create" method="post" class="task-label-create-form mt-2">
                         <input type="hidden" name="taskId" value="@Model.Id" />
-                        <div class="row g-2">
-                            <div class="col-md-4">
-                                <label class="visually-hidden" for="newLabelName">Label name</label>
-                                <input id="newLabelName" name="name" class="form-control"
-                                       maxlength="100" required placeholder="New label name" />
-                            </div>
-                            <div class="col-md-5">
-                                <label class="visually-hidden" for="newLabelDesc">Description</label>
-                                <input id="newLabelDesc" name="description" class="form-control"
-                                       maxlength="500" placeholder="Description (optional)" />
-                            </div>
-                            <div class="col-md-2">
-                                <label class="visually-hidden" for="newLabelColor">Color</label>
-                                <input id="newLabelColor" name="color" type="color"
-                                       class="form-control form-control-color" value="#3B82F6" />
-                            </div>
-                            <div class="col-md-1">
-                                <button class="btn btn-primary w-100" type="submit">Add</button>
-                            </div>
-                        </div>
+                        <label class="visually-hidden" for="newLabelName">Label name</label>
+                        <input id="newLabelName" name="name" type="text" class="form-control"
+                               maxlength="100" required placeholder="New label name" />
+                        <label class="visually-hidden" for="newLabelDesc">Description</label>
+                        <input id="newLabelDesc" name="description" type="text" class="form-control"
+                               maxlength="500" placeholder="Description (optional)" />
+                        <label class="visually-hidden" for="newLabelColor">Color</label>
+                        <input id="newLabelColor" name="color" type="color"
+                               class="form-control form-control-color" value="#3B82F6" />
+                        <button class="btn btn-primary" type="submit">Add</button>
                     </form>
                 }
             </div>
@@ -375,7 +417,7 @@
                 <span class="badge bg-secondary">Logged: @Fmt(time.LoggedMinutes)</span>
             </div>
 
-            <div class="card-body">
+            <div class="card-body collapse" id="time-content">
 
                 @if (time.EstimatedMinutes.HasValue && time.Percent.HasValue)
                 {
@@ -523,31 +565,25 @@
                 @if (time.CanTrack)
                 {
                     <hr />
-                    <form asp-controller="TaskTime" asp-action="AddEntry" method="post" class="row g-2">
+                    <form asp-controller="TaskTime" asp-action="AddEntry" method="post" class="task-time-add-form">
                         <input type="hidden" name="taskId" value="@Model.Id" />
-                        <div class="col-md-3">
-                            <label class="visually-hidden" for="newTimeDate">Date</label>
-                            <input id="newTimeDate" name="date" type="date" class="form-control" required
-                                   value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
-                        </div>
-                        <div class="col-md-2">
-                            <label class="visually-hidden" for="newTimeMin">Minutes</label>
-                            <input id="newTimeMin" name="durationMinutes" type="number" min="1" max="1440"
-                                   class="form-control" required placeholder="Minutes" />
-                        </div>
-                        <div class="col-md-5">
-                            <label class="visually-hidden" for="newTimeDesc">Description</label>
-                            <input id="newTimeDesc" name="description" class="form-control"
-                                   maxlength="1000" placeholder="Description (optional)" />
-                        </div>
-                        <div class="col-md-2">
-                            <button class="btn btn-primary w-100" type="submit">Add time</button>
-                        </div>
+                        <label class="visually-hidden" for="newTimeDate">Date</label>
+                        <input id="newTimeDate" name="date" type="date" class="form-control" required
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                        <label class="visually-hidden" for="newTimeMin">Minutes</label>
+                        <input id="newTimeMin" name="durationMinutes" type="number" min="1" max="1440"
+                               class="form-control" required placeholder="Minutes" />
+                        <label class="visually-hidden" for="newTimeDesc">Description</label>
+                        <input id="newTimeDesc" name="description" type="text" class="form-control"
+                               maxlength="1000" placeholder="Description (optional)" />
+                        <button class="btn btn-primary" type="submit">Add time</button>
                     </form>
                 }
             </div>
         </div>
     }
+    </aside>
+
     @{
         var checklist = ViewBag.Checklist as ChecklistDetails;
     }
@@ -802,7 +838,7 @@
                 @if (subtasks.CanEditStructure)
                 {
                     <hr />
-                    <form asp-controller="TaskSubtask" asp-action="Add" method="post">
+                    <form asp-controller="TaskSubtask" asp-action="Add" method="post" class="task-subtask-add">
                         <input type="hidden" name="taskId" value="@Model.Id" />
 
                         <div class="row g-2">
@@ -898,9 +934,18 @@
             </div>
         </div>
     }
+    </div>
 </div>
-@section Scripts {
-    <script>
+@if (isModal)
+{
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+}
+<script>
+        if (@isModal.ToString().ToLowerInvariant()) {
+            document.querySelector('[data-board-move-task]')?.addEventListener('click', event => {
+                window.parent.postMessage({ type: 'taskflow:move-task', taskId: event.currentTarget.dataset.boardMoveTask }, window.location.origin);
+            });
+        }
         (function () {
             var el = document.getElementById('timer-elapsed');
             if (!el || el.dataset.running !== 'true') return;
@@ -911,7 +956,5 @@
                 el.textContent = (h ? h + 'h ' : '') + m + 'm ' + sec + 's';
             }, 1000);
         })();
-    </script>
-}
-
+</script>
 

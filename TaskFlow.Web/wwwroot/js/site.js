@@ -1,4 +1,25 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
+    button.addEventListener('click', function () {
+        const input = document.getElementById(button.dataset.togglePassword);
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        button.textContent = showing ? 'Show' : 'Hide';
+    });
+});
 
-// Write your JavaScript code.
+const navigation = document.getElementById('navigation');
+const toggle = document.querySelector('[aria-controls="navigation"]');
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && navigation.classList.contains('show')) {
+        bootstrap.Collapse.getOrCreateInstance(navigation).hide();
+        toggle.focus();
+    }
+});
+for (const link of navigation.querySelectorAll('a')) {
+    if (link.pathname === location.pathname && link.search === location.search && link.hash === location.hash) {
+        link.setAttribute('aria-current', 'page');
+    }
+}
+navigation.addEventListener('click', event => {
+    if (event.target.closest('a') && navigation.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(navigation).hide();
+});
