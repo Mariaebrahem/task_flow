@@ -81,4 +81,7 @@ public class ApplicationUser : IdentityUser
 
     public ICollection<SavedView> SavedViews { get; set; }
         = new List<SavedView>();
+
+    public ICollection<AiChatSession> AiChatSessions { get; set; }
+        = new List<AiChatSession>();
 }

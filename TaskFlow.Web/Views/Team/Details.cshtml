@@ -4,30 +4,26 @@
     ViewData["Title"] = Model.Name;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+@await Component.InvokeAsync("Breadcrumbs", new { teamId = Model.Id })
+<header class="section-banner mb-4">
+    <partial name="_GlassOrnaments" />
     <div>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-2">
-                <li class="breadcrumb-item"><a asp-controller="Workspace" asp-action="Index">My Workspaces</a></li>
-                <li class="breadcrumb-item"><a asp-controller="Workspace" asp-action="Details" asp-route-id="@Model.WorkspaceId">@Model.WorkspaceName</a></li>
-                <li class="breadcrumb-item"><a asp-action="Index" asp-route-workspaceId="@Model.WorkspaceId">Teams</a></li>
-                <li class="breadcrumb-item active" aria-current="page">@Model.Name</li>
-            </ol>
-        </nav>
+        <p class="section-type"><i class="bi bi-people" aria-hidden="true"></i> Team</p>
         <h1 class="h2 mb-1">@Model.Name</h1>
-        <p class="text-muted mb-0">
-            @(string.IsNullOrWhiteSpace(Model.Description) ? "No description provided." : Model.Description)
-        </p>
-    </div>
-    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <p class="text-muted mb-0">@Model.Description</p>
+        }
         @if (Model.CurrentUserRole is not null)
         {
-            <span class="badge text-bg-primary fs-6">@Model.CurrentUserRole</span>
+            <span class="badge text-bg-primary mt-2">@Model.CurrentUserRole</span>
         }
-
+    </div>
+    <div class="section-actions">
+        <a asp-controller="Project" asp-action="Index" asp-route-teamId="@Model.Id" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-primary">Open team projects <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         @if (Model.CanEdit)
         {
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
                 <i class="bi bi-pencil me-1"></i>Edit
             </a>
         }
@@ -35,14 +31,14 @@
         @if (Model.CanArchive)
         {
             <form asp-action="Archive" asp-route-id="@Model.Id" asp-route-workspaceId="@Model.WorkspaceId" method="post" class="d-inline"
-                  onsubmit="return confirm('Archive this team? It and its projects will be hidden, but nothing is deleted and you can restore it later.');">
-                <button type="submit" class="btn btn-outline-danger btn-sm">
-                    <i class="bi bi-archive me-1"></i>Archive
+                  onsubmit="return confirm('Archive this team? Its projects will be hidden until the team is restored from Archived teams.');">
+                <button type="submit" class="archive-entry archive-item" aria-label="Archive team" title="Archive team">
+                    <i class="bi bi-archive" aria-hidden="true"></i>
                 </button>
             </form>
         }
     </div>
-</div>
+</header>
 
 @if (TempData["Success"] is not null)
 {
@@ -51,7 +47,6 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }
-
 @if (TempData["Error"] is not null)
 {
     <div class="alert alert-danger alert-dismissible fade show" role="alert">

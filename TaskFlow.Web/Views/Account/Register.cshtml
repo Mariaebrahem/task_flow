@@ -3,74 +3,63 @@
     ViewData["Title"] = "Register";
 }
 
-<div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-6">
-        <div class="card shadow-sm">
-            <div class="card-body p-4 p-md-5">
-                <h1 class="h3 mb-4 text-center">Create your account</h1>
-                <form asp-action="Register" method="post">
-                    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+<div class="register-panel mx-auto">
+    <div class="card auth-card shadow-sm">
+        <div class="card-body register-body">
+            <h1 class="h3 mb-3 text-center">Create your account</h1>
+            <form asp-action="Register" method="post">
+                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
 
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label asp-for="FirstName" class="form-label"></label>
-                            <input asp-for="FirstName" class="form-control" autocomplete="given-name" />
-                            <span asp-validation-for="FirstName" class="text-danger"></span>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label asp-for="LastName" class="form-label"></label>
-                            <input asp-for="LastName" class="form-control" autocomplete="family-name" />
-                            <span asp-validation-for="LastName" class="text-danger"></span>
-                        </div>
+                <div class="row">
+                    <div class="col-6 mb-2">
+                        <label asp-for="FirstName" class="form-label"></label>
+                        <input asp-for="FirstName" class="form-control" autocomplete="given-name" />
+                        <span asp-validation-for="FirstName" class="text-danger"></span>
                     </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Email" class="form-label"></label>
-                        <input asp-for="Email" class="form-control" autocomplete="email" />
-                        <span asp-validation-for="Email" class="text-danger"></span>
+                    <div class="col-6 mb-2">
+                        <label asp-for="LastName" class="form-label"></label>
+                        <input asp-for="LastName" class="form-control" autocomplete="family-name" />
+                        <span asp-validation-for="LastName" class="text-danger"></span>
                     </div>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label"></label>
-                        <div class="input-group">
-                            <input asp-for="Password" class="form-control" autocomplete="new-password" />
-                            <button class="btn btn-outline-secondary" type="button" data-toggle-password="Password">Show</button>
-                        </div>
-                        <span asp-validation-for="Password" class="text-danger"></span>
+                <div class="mb-2">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="email" autocapitalize="none" spellcheck="false" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+
+                <div class="mb-2">
+                    <label asp-for="Password" class="form-label"></label>
+                    <div class="input-group">
+                        <input asp-for="Password" class="form-control" autocomplete="new-password" aria-describedby="password-help" />
+                        <button class="btn btn-outline-secondary" type="button" data-toggle-password="Password" aria-controls="Password">Show</button>
                     </div>
+                    <small id="password-help" class="text-body-secondary">Use at least 8 characters, including a capital letter, a lowercase letter, and a number.</small>
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-4">
-                        <label asp-for="ConfirmPassword" class="form-label"></label>
-                        <div class="input-group">
-                            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
-                            <button class="btn btn-outline-secondary" type="button" data-toggle-password="ConfirmPassword">Show</button>
-                        </div>
-                        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                <div class="mb-3">
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <div class="input-group">
+                        <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                        <button class="btn btn-outline-secondary" type="button" data-toggle-password="ConfirmPassword" aria-controls="ConfirmPassword">Show</button>
                     </div>
+                    <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                </div>
 
-                    <button type="submit" class="btn btn-primary w-100">Register</button>
-                </form>
+                <button type="submit" class="btn btn-primary w-100">Create account</button>
+            </form>
 
-                <p class="text-center mt-4 mb-0">
-                    Already have an account?
-                    <a asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]">Log in</a>
-                </p>
-            </div>
+            <p class="text-center mt-3 mb-0">
+                Already have an account?
+                <a asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]">Log in</a>
+            </p>
         </div>
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
-            button.addEventListener('click', function () {
-                const input = document.getElementById(button.dataset.togglePassword);
-                const showing = input.type === 'text';
-                input.type = showing ? 'password' : 'text';
-                button.textContent = showing ? 'Show' : 'Hide';
-            });
-        });
-    </script>
 }

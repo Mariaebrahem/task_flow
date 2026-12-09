@@ -5,16 +5,17 @@
 
 <div class="row justify-content-center">
     <div class="col-12 col-md-8 col-lg-5">
-        <div class="card shadow-sm">
+        <div class="card auth-card shadow-sm">
             <div class="card-body p-4 p-md-5">
-                <h1 class="h3 mb-4 text-center">Log in</h1>
+                <h1 class="h3 mb-2 text-center">Log in</h1>
+                <p class="text-center text-body-secondary mb-4">Use the email and password you signed up with.</p>
                 <form asp-action="Login" method="post">
                     <input asp-for="ReturnUrl" type="hidden" />
                     <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
 
                     <div class="mb-3">
                         <label asp-for="Email" class="form-label"></label>
-                        <input asp-for="Email" class="form-control" autocomplete="email" />
+                        <input asp-for="Email" class="form-control" autocomplete="email" autocapitalize="none" spellcheck="false" />
                         <span asp-validation-for="Email" class="text-danger"></span>
                     </div>
 
@@ -46,14 +47,4 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
-            button.addEventListener('click', function () {
-                const input = document.getElementById(button.dataset.togglePassword);
-                const showing = input.type === 'text';
-                input.type = showing ? 'password' : 'text';
-                button.textContent = showing ? 'Show' : 'Hide';
-            });
-        });
-    </script>
 }

@@ -163,9 +163,24 @@ public sealed class TaskService : ITaskService
             .Select(task => new TaskListItem
             {
                 Id = task.Id,
+                BoardColumnId = task.BoardColumnId,
                 Title = task.Title,
+                Description = task.Description,
                 Priority = task.Priority,
+                StartDate = task.StartDate,
                 DueDate = task.DueDate,
+                EstimatedMinutes = task.EstimatedMinutes,
+                RowVersion = task.RowVersion,
+                ChecklistTotal = task.ChecklistItems.Count,
+                ChecklistDone = task.ChecklistItems.Count(item => item.IsCompleted),
+                SubtasksCount = task.Subtasks.Count,
+                SubtasksDone = task.Subtasks.Count(subtask => subtask.IsCompleted),
+                CommentsCount = task.Comments.Count(comment => !comment.IsDeleted),
+                Labels = task.TaskLabels.Select(taskLabel => new TaskLabelListItem
+                {
+                    Name = taskLabel.Label.Name,
+                    Color = taskLabel.Label.Color
+                }).ToList(),
                 Position = task.Position,
                 IsCompleted = task.BoardColumn.IsCompleted,
                 IsArchived = task.IsArchived,

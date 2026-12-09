@@ -1,0 +1,573 @@
+@using TaskFlow.Services.Tasks.Assignments.Models
+@using TaskFlow.Services.Tasks.Checklists
+@using TaskFlow.Services.Tasks.Comments
+@using TaskFlow.Services.Tasks.Labels
+@using TaskFlow.Services.Tasks.Subtasks
+@using TaskFlow.Services.Tasks.TimeTracking
+@using TaskFlow.Services.Boards.Models
+@model TaskFlow.Services.Tasks.Models.TaskDetails
+
+@{
+    var assignments = ViewBag.AssignmentDetails as TaskAssignmentDetails;
+    var labels = ViewBag.Labels as TaskLabelsDetails;
+    var checklist = ViewBag.Checklist as ChecklistDetails;
+    var subtasks = ViewBag.Subtasks as SubtaskList;
+    var time = ViewBag.Time as TaskTimeDetails;
+    var comments = ViewBag.Comments as TaskCommentList;
+    var boardColumns = ViewBag.BoardColumns as IReadOnlyList<BoardColumnItem> ?? Array.Empty<BoardColumnItem>();
+}
+
+<div class="task-modal-content" data-task-id="@Model.Id" data-task-url="@Url.Action("Details", "Task", new { id = Model.Id, modal = true })">
+    <header class="task-modal-header">
+        <div>
+            @if (Model.CanEdit)
+            {
+                <button type="button" class="task-modal-title-display" data-title-edit>@Model.Title</button>
+                <span class="task-modal-list-name">in list <strong>@Model.ColumnName</strong></span>
+                <form asp-controller="Task" asp-action="Edit" method="post" class="task-modal-title-form" data-async-task-form hidden>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" value="@Model.Id" />
+                    <input type="hidden" name="BoardColumnId" value="@Model.BoardColumnId" />
+                    <input type="hidden" name="Description" value="@Model.Description" />
+                    <input type="hidden" name="Priority" value="@Model.Priority" />
+                    <input type="hidden" name="StartDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="DueDate" value="@Model.DueDate?.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="EstimatedMinutes" value="@Model.EstimatedMinutes" />
+                    <input type="hidden" name="RowVersionBase64" value="@Convert.ToBase64String(Model.RowVersion)" />
+                    <label class="visually-hidden" for="modal-task-title">Task title</label>
+                    <input id="modal-task-title" class="task-modal-title-input" name="Title" value="@Model.Title" maxlength="200" required />
+                    <button class="btn btn-primary btn-sm" type="submit" data-title-control hidden>Save title</button>
+                    <button class="btn btn-light btn-sm" type="button" data-title-cancel data-title-control hidden>Cancel</button>
+                </form>
+            }
+            else
+            {
+                <h2 class="task-modal-title">@Model.Title</h2>
+                <span class="task-modal-list-name">in list <strong>@Model.ColumnName</strong></span>
+            }
+        </div>
+        <button type="button" class="btn-close task-modal-close" data-task-modal-close aria-label="Close"></button>
+    </header>
+
+    <div class="task-modal-columns">
+        <main class="task-modal-main">
+            <div class="task-modal-active-badges">
+                @if (labels is not null)
+                {
+                    @foreach (var label in labels.Available.Where(item => labels.SelectedIds.Contains(item.Id)))
+                    {
+                        <span class="task-modal-label" style="--label-color:@label.Color">@label.Name</span>
+                    }
+                }
+                @if (assignments is not null)
+                {
+                    @foreach (var member in assignments.Members.Where(item => item.IsAssigned))
+                    {
+                        <span class="task-modal-member" title="@member.DisplayName">@member.DisplayName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.FirstOrDefault()</span>
+                    }
+                }
+            </div>
+
+            <section class="task-modal-section task-modal-description-section" aria-labelledby="modal-description-title">
+                <div class="task-modal-section-heading task-modal-description-heading">
+                    <div class="task-modal-description-heading-title">
+                        <button type="button" class="task-modal-description-collapse" data-description-collapse aria-expanded="true" aria-controls="modal-description-body" aria-label="Collapse description">
+                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                        </button>
+                        <h3 id="modal-description-title"><i class="bi bi-text-paragraph"></i> Description</h3>
+                    </div>
+                    @if (Model.CanEdit)
+                    {
+                        <button type="button" class="task-modal-description-edit" data-description-edit>Edit</button>
+                    }
+                </div>
+                <div class="task-modal-description-body" id="modal-description-body">
+                    <div data-description-display>
+                        <div class="task-modal-description-display@(string.IsNullOrWhiteSpace(Model.Description) ? " is-empty" : string.Empty)" dir="auto" data-description-rendered>@(string.IsNullOrWhiteSpace(Model.Description) ? "Add a more detailed description..." : string.Empty)</div>
+                    </div>
+                    <form asp-controller="Task" asp-action="Edit" method="post" class="task-modal-description-form" data-async-task-form hidden>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Id" value="@Model.Id" />
+                        <input type="hidden" name="BoardColumnId" value="@Model.BoardColumnId" />
+                        <input type="hidden" name="Title" value="@Model.Title" />
+                        <input type="hidden" name="Priority" value="@Model.Priority" />
+                        <input type="hidden" name="StartDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")" />
+                        <input type="hidden" name="DueDate" value="@Model.DueDate?.ToString("yyyy-MM-dd")" />
+                        <input type="hidden" name="EstimatedMinutes" value="@Model.EstimatedMinutes" />
+                        <input type="hidden" name="RowVersionBase64" value="@Convert.ToBase64String(Model.RowVersion)" />
+                        <div class="task-modal-description-editor">
+                            <div class="task-modal-description-toolbar" role="toolbar" aria-label="Description formatting">
+                                <div class="task-modal-description-tools">
+                                    <button type="button" data-description-format="heading" aria-label="Heading" title="Heading">Tt</button>
+                                    <span class="task-modal-description-divider" aria-hidden="true"></span>
+                                    <button type="button" data-description-format="bold" aria-label="Bold" title="Bold"><strong>B</strong></button>
+                                    <button type="button" data-description-format="italic" aria-label="Italic" title="Italic"><em>I</em></button>
+                                    <span class="task-modal-description-divider" aria-hidden="true"></span>
+                                    <button type="button" data-description-format="list" aria-label="Bulleted list" title="Bulleted list"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+                                    <button type="button" data-description-format="link" aria-label="Insert link" title="Insert link"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+                                    <span class="task-modal-description-divider" aria-hidden="true"></span>
+                                    <div class="task-modal-description-more">
+                                        <button type="button" data-description-format-menu aria-label="Code or quote" aria-expanded="false" title="Code or quote">+</button>
+                                        <div class="task-modal-description-format-menu" data-description-format-menu-items hidden>
+                                            <button type="button" data-description-format="code">Code</button>
+                                            <button type="button" data-description-format="quote">Quote</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="task-modal-description-utilities">
+                                    <button type="button" data-description-format-help aria-expanded="false" aria-label="Formatting help" title="Formatting help"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+                                </div>
+                            </div>
+                            <div class="task-description-wysiwyg" contenteditable="true" dir="auto" data-description-wysiwyg role="textbox" aria-multiline="true" aria-label="Description"></div>
+                            <textarea name="Description" hidden data-description-source>@Model.Description</textarea>
+                        </div>
+                        <div class="task-modal-description-actions">
+                            <div class="task-modal-description-primary-actions">
+                                <button class="task-modal-description-save" type="submit">Save</button>
+                                <button class="task-modal-description-cancel" type="button" data-description-cancel>Cancel</button>
+                            </div>
+                            <button class="task-modal-description-help" type="button" data-description-format-help aria-expanded="false">Formatting help</button>
+                        </div>
+                        <div class="task-modal-description-cheatsheet" data-description-cheatsheet hidden>
+                            <strong>Formatting</strong>
+                            <span>Use the toolbar to style text, add lists, links, code, and quotes.</span>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            @if (checklist is not null && checklist.Total > 0)
+            {
+                <section class="task-modal-section task-modal-checklist" id="modal-checklist" aria-labelledby="modal-checklist-title">
+                    <h3 id="modal-checklist-title"><i class="bi bi-check2-square"></i> Checklist <span>@checklist.Done/@checklist.Total</span></h3>
+                    <div class="progress mb-2" role="progressbar" aria-label="Checklist progress" aria-valuenow="@checklist.Percent" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width:@(checklist.Percent)%"></div>
+                    </div>
+                    @foreach (var item in checklist.Items)
+                    {
+                        <form asp-controller="TaskChecklist" asp-action="Toggle" method="post" data-async-task-form class="task-modal-check-item">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="taskId" value="@Model.Id" />
+                            <input type="hidden" name="itemId" value="@item.Id" />
+                            <button type="submit" class="btn btn-link p-0" aria-label="@(item.IsCompleted ? "Mark as not done" : "Mark as done")">
+                                <i class="bi @(item.IsCompleted ? "bi-check-square-fill text-success" : "bi-square")"></i>
+                            </button>
+                            <span class="@(item.IsCompleted ? "text-decoration-line-through text-muted" : string.Empty)">@item.Title</span>
+                        </form>
+                    }
+                </section>
+            }
+
+            @if (subtasks is not null)
+            {
+                <section class="task-modal-section task-modal-subtasks" id="modal-subtasks" aria-labelledby="modal-subtasks-title">
+                    <h3 id="modal-subtasks-title"><i class="bi bi-list-nested"></i> Subtasks <span>@subtasks.Done/@subtasks.Total</span></h3>
+                    @if (subtasks.AllDone)
+                    {
+                        <p class="text-muted small">All subtasks are done. The task itself is not completed automatically.</p>
+                    }
+                    @if (subtasks.Items.Count == 0)
+                    {
+                        <p class="text-muted small">No subtasks yet.</p>
+                    }
+                    @foreach (var subtask in subtasks.Items)
+                    {
+                        <div class="task-modal-subtask">
+                            <div class="d-flex align-items-start gap-2">
+                                @if (subtasks.CanTick)
+                                {
+                                    <form asp-controller="TaskSubtask" asp-action="Toggle" method="post" data-async-task-form>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="taskId" value="@Model.Id" />
+                                        <input type="hidden" name="subtaskId" value="@subtask.Id" />
+                                        <button type="submit" class="btn btn-link p-0" aria-label="@(subtask.IsCompleted ? "Mark as not done" : "Mark as done")">
+                                            <i class="bi @(subtask.IsCompleted ? "bi-check-square-fill text-success" : "bi-square")"></i>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <i class="bi @(subtask.IsCompleted ? "bi-check-square-fill text-success" : "bi-square")"></i>
+                                }
+                                <div class="flex-grow-1">
+                                    <div class="@(subtask.IsCompleted ? "text-decoration-line-through text-muted" : string.Empty)">@subtask.Title</div>
+                                    @if (!string.IsNullOrWhiteSpace(subtask.Description))
+                                    {
+                                        <small class="text-muted d-block">@subtask.Description</small>
+                                    }
+                                    @if (subtask.DueDate.HasValue)
+                                    {
+                                        <small class="text-muted"><i class="bi bi-calendar-event"></i> Due: @subtask.DueDate.Value.ToShortDateString()</small>
+                                    }
+                                </div>
+                                @if (subtasks.CanEditStructure)
+                                {
+                                    <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#modal-subtask-edit-@subtask.Id">Edit</button>
+                                    <form asp-controller="TaskSubtask" asp-action="Remove" method="post" data-async-task-form>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="taskId" value="@Model.Id" />
+                                        <input type="hidden" name="subtaskId" value="@subtask.Id" />
+                                        <button class="btn btn-outline-danger btn-sm" type="submit">Remove</button>
+                                    </form>
+                                }
+                            </div>
+                            @if (subtasks.CanEditStructure)
+                            {
+                                <div class="collapse mt-2" id="modal-subtask-edit-@subtask.Id">
+                                    <form asp-controller="TaskSubtask" asp-action="Edit" method="post" data-async-task-form>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="taskId" value="@Model.Id" />
+                                        <input type="hidden" name="subtaskId" value="@subtask.Id" />
+                                        <label class="form-label" for="modal-subtask-title-@subtask.Id">Title</label>
+                                        <input id="modal-subtask-title-@subtask.Id" class="form-control form-control-sm mb-2" name="title" maxlength="200" required value="@subtask.Title" />
+                                        <label class="form-label" for="modal-subtask-description-@subtask.Id">Description</label>
+                                        <textarea id="modal-subtask-description-@subtask.Id" class="form-control form-control-sm mb-2" name="description" maxlength="2000" rows="2">@subtask.Description</textarea>
+                                        <label class="form-label" for="modal-subtask-due-@subtask.Id">Due date</label>
+                                        <input id="modal-subtask-due-@subtask.Id" class="form-control form-control-sm mb-2" type="date" name="dueDate" value="@subtask.DueDate?.ToString("yyyy-MM-dd")" />
+                                        <button class="btn btn-primary btn-sm" type="submit">Save</button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+
+            <section class="task-modal-section" id="modal-activity" aria-labelledby="modal-activity-title">
+                <h3 id="modal-activity-title"><i class="bi bi-chat-left-text"></i> Activity</h3>
+                @if (comments is not null)
+                {
+                    @foreach (var comment in comments.Items.Where(item => item.ParentCommentId is null))
+                    {
+                        <article class="task-modal-comment">
+                            <strong>@comment.AuthorName</strong>
+                            <small>@comment.CreatedAt.ToLocalTime().ToString("g")</small>
+                            <div class="collapse show" id="modal-comment-display-@comment.Id">
+                                <p class="task-modal-comment-text">@(comment.IsDeleted ? "Comment deleted" : comment.Content)</p>
+                                @if (!comment.IsDeleted)
+                                {
+                                    <div class="task-modal-comment-actions">
+                                        @if (comments.CanComment)
+                                        {
+                                            <button class="btn btn-link btn-sm p-0" type="button" data-bs-toggle="collapse" data-bs-target="#modal-reply-@comment.Id" aria-controls="modal-reply-@comment.Id">Reply</button>
+                                        }
+                                        @if (comment.CanEdit)
+                                        {
+                                            <button class="btn btn-link btn-sm p-0" type="button" data-bs-toggle="collapse" data-bs-target="#modal-comment-display-@comment.Id,#modal-comment-edit-@comment.Id" aria-controls="modal-comment-display-@comment.Id modal-comment-edit-@comment.Id">Edit</button>
+                                        }
+                                        @if (comment.CanDelete)
+                                        {
+                                            <form asp-controller="TaskComment" asp-action="Delete" method="post" data-async-task-form>
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                                <input type="hidden" name="commentId" value="@comment.Id" />
+                                                <button class="btn btn-link btn-sm text-danger p-0" type="submit">Delete</button>
+                                            </form>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            @if (!comment.IsDeleted && comments.CanComment)
+                            {
+                                <div class="collapse mt-2" id="modal-reply-@comment.Id">
+                                    <form asp-controller="TaskComment" asp-action="Add" method="post" data-async-task-form class="task-modal-comment-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="taskId" value="@Model.Id" />
+                                        <input type="hidden" name="parentCommentId" value="@comment.Id" />
+                                        <label class="visually-hidden" for="modal-reply-content-@comment.Id">Reply</label>
+                                        <textarea id="modal-reply-content-@comment.Id" name="content" rows="2" maxlength="5000" required dir="auto" placeholder="Write a reply..."></textarea>
+                                        <button class="btn btn-primary btn-sm mt-2" type="submit">Reply</button>
+                                        <button class="btn btn-light btn-sm mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#modal-reply-@comment.Id" aria-controls="modal-reply-@comment.Id">Cancel</button>
+                                    </form>
+                                </div>
+                            }
+                            @if (!comment.IsDeleted && comment.CanEdit)
+                            {
+                                <div class="collapse mt-2" id="modal-comment-edit-@comment.Id">
+                                    <form asp-controller="TaskComment" asp-action="Edit" method="post" data-async-task-form class="task-modal-comment-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="taskId" value="@Model.Id" />
+                                        <input type="hidden" name="commentId" value="@comment.Id" />
+                                        <label class="visually-hidden" for="modal-comment-content-@comment.Id">Edit comment</label>
+                                        <textarea id="modal-comment-content-@comment.Id" name="content" rows="3" maxlength="5000" required dir="auto">@comment.Content</textarea>
+                                        <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button>
+                                        <button class="btn btn-light btn-sm mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#modal-comment-display-@comment.Id,#modal-comment-edit-@comment.Id" aria-controls="modal-comment-display-@comment.Id modal-comment-edit-@comment.Id">Cancel</button>
+                                    </form>
+                                </div>
+                            }
+                            @foreach (var reply in comments.Items.Where(r => r.ParentCommentId == comment.Id))
+                            {
+                                <article class="task-modal-comment task-modal-reply">
+                                    <strong>@reply.AuthorName</strong>
+                                    <small>@reply.CreatedAt.ToLocalTime().ToString("g")</small>
+                                    <div class="collapse show" id="modal-comment-display-@reply.Id">
+                                        <p class="task-modal-comment-text">@(reply.IsDeleted ? "Comment deleted" : reply.Content)</p>
+                                        @if (!reply.IsDeleted)
+                                        {
+                                            <div class="task-modal-comment-actions">
+                                                @if (reply.CanEdit)
+                                                {
+                                                    <button class="btn btn-link btn-sm p-0" type="button" data-bs-toggle="collapse" data-bs-target="#modal-comment-display-@reply.Id,#modal-comment-edit-@reply.Id" aria-controls="modal-comment-display-@reply.Id modal-comment-edit-@reply.Id">Edit</button>
+                                                }
+                                                @if (reply.CanDelete)
+                                                {
+                                                    <form asp-controller="TaskComment" asp-action="Delete" method="post" data-async-task-form>
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="taskId" value="@Model.Id" />
+                                                        <input type="hidden" name="commentId" value="@reply.Id" />
+                                                        <button class="btn btn-link btn-sm text-danger p-0" type="submit">Delete</button>
+                                                    </form>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                    @if (!reply.IsDeleted && reply.CanEdit)
+                                    {
+                                        <div class="collapse mt-2" id="modal-comment-edit-@reply.Id">
+                                            <form asp-controller="TaskComment" asp-action="Edit" method="post" data-async-task-form class="task-modal-comment-form">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                                <input type="hidden" name="commentId" value="@reply.Id" />
+                                                <label class="visually-hidden" for="modal-comment-content-@reply.Id">Edit reply</label>
+                                                <textarea id="modal-comment-content-@reply.Id" name="content" rows="3" maxlength="5000" required dir="auto">@reply.Content</textarea>
+                                                <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button>
+                                                <button class="btn btn-light btn-sm mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#modal-comment-display-@reply.Id,#modal-comment-edit-@reply.Id" aria-controls="modal-comment-display-@reply.Id modal-comment-edit-@reply.Id">Cancel</button>
+                                            </form>
+                                        </div>
+                                    }
+                                </article>
+                            }
+                        </article>
+                    }
+                    @if (comments.CanComment)
+                    {
+                        <form asp-controller="TaskComment" asp-action="Add" method="post" data-async-task-form class="task-modal-comment-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="taskId" value="@Model.Id" />
+                            <textarea name="content" rows="2" maxlength="5000" required dir="auto" placeholder="Write a comment..."></textarea>
+                            <button class="btn btn-primary btn-sm mt-2" type="submit">Send</button>
+                        </form>
+                    }
+                }
+            </section>
+        </main>
+
+        <aside class="task-modal-sidebar">
+            <h3>Add to card</h3>
+            <div class="task-modal-tool-buttons">
+                <button type="button" data-tool-trigger="assignments"><i class="bi bi-people"></i> Members / Assignees</button>
+                <button type="button" data-tool-trigger="labels"><i class="bi bi-tag"></i> Labels</button>
+                <button type="button" data-tool-trigger="dates"><i class="bi bi-calendar3"></i> Dates</button>
+                <button type="button" data-tool-trigger="checklist"><i class="bi bi-check2-square"></i> Checklist</button>
+                <button type="button" data-tool-trigger="subtasks"><i class="bi bi-list-nested"></i> Subtasks</button>
+                <button type="button" data-tool-trigger="time"><i class="bi bi-clock"></i> Time Tracker</button>
+            </div>
+            <h3 class="mt-4">Actions</h3>
+            <button type="button" class="task-modal-tool-button" data-tool-trigger="move"><i class="bi bi-arrow-left-right"></i> Move</button>
+        </aside>
+    </div>
+
+    <div class="task-tool-popover" data-task-tool-popover hidden>
+        <header><strong data-tool-title></strong><button type="button" data-tool-close aria-label="Close">×</button></header>
+        <section data-tool-panel="assignments" hidden>
+            @if (assignments is not null && assignments.CanManageAssignments)
+            {
+                <form asp-controller="Task" asp-action="UpdateAssignees" method="post" data-async-task-form>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="TaskId" value="@Model.Id" />
+                    @foreach (var member in assignments.Members)
+                    {
+                        <label class="task-tool-option"><input type="checkbox" name="SelectedUserIds" value="@member.UserId" checked="@member.IsAssigned" /> @member.DisplayName</label>
+                    }
+                    <button class="btn btn-primary btn-sm mt-2" type="submit">Save members</button>
+                </form>
+            }
+            else { <p class="text-muted small">Members cannot be changed here.</p> }
+        </section>
+        <section data-tool-panel="labels" hidden>
+            @if (labels is not null && labels.CanSetLabels)
+            {
+                @if (labels.Available.Count > 0)
+                {
+                    <form asp-controller="TaskLabel" asp-action="Set" method="post" data-async-task-form>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="taskId" value="@Model.Id" />
+                        <div class="task-tool-label-list">
+                            @foreach (var label in labels.Available)
+                            {
+                                <label class="task-tool-option task-tool-label-option">
+                                    <input type="checkbox" name="labelIds" value="@label.Id" checked="@labels.SelectedIds.Contains(label.Id)" />
+                                    <span class="task-modal-label" style="--label-color:@label.Color">@label.Name</span>
+                                </label>
+                            }
+                        </div>
+                        <button class="btn btn-primary btn-sm mt-2" type="submit">Save labels</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="text-muted small mb-2">No workspace labels yet.</p>
+                }
+            }
+            else { <p class="text-muted small">Labels cannot be changed here.</p> }
+            @if (labels is not null && labels.CanManageLabels)
+            {
+                <form asp-controller="TaskLabel" asp-action="Create" method="post" class="task-tool-create-label" data-async-task-form>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="taskId" value="@Model.Id" />
+                    <strong>Create a new label</strong>
+                    <label class="visually-hidden" for="modal-new-label-name">Label name</label>
+                    <input id="modal-new-label-name" class="form-control form-control-sm" name="name" maxlength="100" required placeholder="Label name" />
+                    <label class="visually-hidden" for="modal-new-label-color">Label color</label>
+                    <div class="d-flex align-items-center gap-2 mt-2">
+                        <input id="modal-new-label-color" class="form-control form-control-color" name="color" type="color" value="#3B82F6" />
+                        <button class="btn btn-outline-primary btn-sm" type="submit">Create</button>
+                    </div>
+                </form>
+            }
+        </section>
+        <section data-tool-panel="dates" hidden>
+            @if (Model.CanEdit)
+            {
+                <form asp-controller="Task" asp-action="Edit" method="post" data-async-task-form>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" value="@Model.Id" />
+                    <input type="hidden" name="BoardColumnId" value="@Model.BoardColumnId" />
+                    <input type="hidden" name="Title" value="@Model.Title" />
+                    <input type="hidden" name="Description" value="@Model.Description" />
+                    <input type="hidden" name="Priority" value="@Model.Priority" />
+                    <input type="hidden" name="EstimatedMinutes" value="@Model.EstimatedMinutes" />
+                    <input type="hidden" name="RowVersionBase64" value="@Convert.ToBase64String(Model.RowVersion)" />
+                    <label class="form-label" for="modal-start-date">Start date</label><input id="modal-start-date" class="form-control mb-2" type="date" name="StartDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")" />
+                    <label class="form-label" for="modal-due-date">Due date</label><input id="modal-due-date" class="form-control" type="date" name="DueDate" value="@Model.DueDate?.ToString("yyyy-MM-dd")" />
+                    <button class="btn btn-primary btn-sm mt-2" type="submit">Save dates</button>
+                </form>
+            }
+            else { <p class="text-muted small">Dates cannot be changed here.</p> }
+        </section>
+        <section data-tool-panel="checklist" hidden>
+            @if (checklist is not null && checklist.CanEditStructure)
+            {
+                <form asp-controller="TaskChecklist" asp-action="Add" method="post" data-async-task-form>
+                    @Html.AntiForgeryToken()<input type="hidden" name="taskId" value="@Model.Id" />
+                    <label class="form-label" for="modal-checklist-add">Add checklist item</label>
+                    <input id="modal-checklist-add" class="form-control" name="title" maxlength="300" required />
+                    <button class="btn btn-primary btn-sm mt-2" type="submit">Add item</button>
+                </form>
+            }
+            else { <p class="text-muted small">Checklist items cannot be added here.</p> }
+        </section>
+        <section data-tool-panel="subtasks" hidden>
+            @if (subtasks is not null && subtasks.CanEditStructure)
+            {
+                <form asp-controller="TaskSubtask" asp-action="Add" method="post" data-async-task-form>
+                    @Html.AntiForgeryToken()<input type="hidden" name="taskId" value="@Model.Id" />
+                    <label class="form-label" for="modal-subtask-title">Subtask title</label><input id="modal-subtask-title" class="form-control mb-2" name="title" maxlength="200" required />
+                    <label class="form-label" for="modal-subtask-desc">Description</label><textarea id="modal-subtask-desc" class="form-control" name="description" maxlength="2000" rows="2"></textarea>
+                    <button class="btn btn-primary btn-sm mt-2" type="submit">Add subtask</button>
+                </form>
+            }
+            else { <p class="text-muted small">Subtasks cannot be changed here.</p> }
+        </section>
+        <section data-tool-panel="move" hidden>
+            <form data-task-move-form data-move-url="@Url.Action("MoveTask", "Board")" onsubmit="return window.submitTaskMoveModal(event, this);">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="TaskId" value="@Model.Id" />
+                <label class="form-label" for="modal-move-column">Move to list</label>
+                <select id="modal-move-column" name="TargetColumnId" class="form-select" required>
+                    @foreach (var column in boardColumns)
+                    {
+                        <option value="@column.Id" selected="@(column.Id == Model.BoardColumnId)">@column.Name</option>
+                    }
+                </select>
+                <div class="text-danger small mt-2" data-move-error hidden></div>
+                <button class="btn btn-primary btn-sm mt-2" type="submit">Move card</button>
+            </form>
+        </section>
+        <section data-tool-panel="time" hidden>
+            @if (time is not null && time.CanTrack)
+            {
+                @if (time.MyTimerIsOnThisTask && time.MyTimer is not null)
+                {
+                    <p class="small">Timer @(time.MyTimer.IsRunning ? "running" : "paused") · @time.MyTimer.ElapsedSeconds sec</p>
+                    <form asp-controller="TaskTime" asp-action="@(time.MyTimer.IsRunning ? "Pause" : "Resume")" method="post" data-async-task-form>
+                        @Html.AntiForgeryToken()<input type="hidden" name="taskId" value="@Model.Id" />
+                        <button class="btn btn-primary btn-sm" type="submit">@(time.MyTimer.IsRunning ? "Pause timer" : "Resume timer")</button>
+                    </form>
+                    <form asp-controller="TaskTime" asp-action="Stop" method="post" data-async-task-form class="mt-2">
+                        @Html.AntiForgeryToken()<input type="hidden" name="taskId" value="@Model.Id" /><button class="btn btn-outline-secondary btn-sm" type="submit">Stop timer</button>
+                    </form>
+                }
+                else
+                {
+                    <form asp-controller="TaskTime" asp-action="Start" method="post" data-async-task-form>
+                        @Html.AntiForgeryToken()<input type="hidden" name="taskId" value="@Model.Id" /><button class="btn btn-primary btn-sm" type="submit">Start timer</button>
+                    </form>
+                }
+                <hr />
+                <form asp-controller="TaskTime" asp-action="AddEntry" method="post" data-async-task-form>
+                    @Html.AntiForgeryToken()<input type="hidden" name="taskId" value="@Model.Id" />
+                    <label class="form-label" for="modal-time-minutes">Log minutes</label><input id="modal-time-minutes" class="form-control mb-2" type="number" min="1" max="1440" name="durationMinutes" required />
+                    <input type="hidden" name="date" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    <input class="form-control" name="description" maxlength="1000" placeholder="Description (optional)" />
+                    <button class="btn btn-primary btn-sm mt-2" type="submit">Add time</button>
+                </form>
+                <p class="small text-muted mt-2 mb-0">Logged: @time.LoggedMinutes min</p>
+            }
+            else { <p class="text-muted small">Time tracking is unavailable.</p> }
+        </section>
+    </div>
+</div>
+
+<script>
+    window.submitTaskMoveModal = async function (event, form) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const errorBox = form.querySelector('[data-move-error]');
+        const tokenInput = form.querySelector('input[name="__RequestVerificationToken"]');
+        const taskId = form.querySelector('input[name="TaskId"]')?.value;
+        const targetColumnId = form.querySelector('select[name="TargetColumnId"]')?.value;
+        const moveUrl = form.getAttribute('data-move-url') || '/Board/MoveTask';
+
+        if (!taskId || !targetColumnId) return false;
+
+        if (errorBox) {
+            errorBox.hidden = true;
+            errorBox.textContent = '';
+        }
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const response = await fetch(moveUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': tokenInput ? tokenInput.value : '',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    taskId: taskId,
+                    targetColumnId: targetColumnId,
+                    targetIndex: 0
+                })
+            });
+
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.error || `Move failed (${response.status})`);
+            }
+
+            // تحديث اسم القائمة في رأس المودال وإعادة تحميل البورد لتحديث الأعمدة
+            window.location.reload();
+        } catch (err) {
+            if (errorBox) {
+                errorBox.textContent = err.message || 'Could not move card.';
+                errorBox.hidden = false;
+            }
+            if (submitBtn) submitBtn.disabled = false;
+        }
+        return false;
+    };
+</script>
