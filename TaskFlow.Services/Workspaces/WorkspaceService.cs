@@ -3,6 +3,7 @@ using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Workspaces.Models;
 
 namespace TaskFlow.Services.Workspaces;
@@ -284,6 +285,22 @@ public sealed class WorkspaceService : IWorkspaceService
             });
         }
 
+        if (targetUser.Id != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+            var workspaceName = await WorkspaceNameAsync(workspaceId);
+
+            _dbContext.AddNotification(
+                userId: targetUser.Id,
+                type: NotificationType.WorkspaceMembership,
+                title: "Added to workspace",
+                message: $"{actorName} added you to \"{workspaceName}\" as {role}.",
+                relatedEntityType: ActivityEntityTypes.Workspace,
+                relatedEntityId: workspaceId,
+                actionUrl: $"/Workspace/Details/{workspaceId}");
+        }
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -346,7 +363,24 @@ public sealed class WorkspaceService : IWorkspaceService
             return WorkspaceMemberOperationResult.Failure(memberError);
         }
 
+        var previousRole = membership.Role;
         membership.Role = role;
+
+        if (previousRole != role && membership.UserId != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+            var workspaceName = await WorkspaceNameAsync(workspaceId);
+
+            _dbContext.AddNotification(
+                userId: membership.UserId,
+                type: NotificationType.RoleChange,
+                title: "Workspace role changed",
+                message: $"{actorName} changed your role in \"{workspaceName}\" to {role}.",
+                relatedEntityType: ActivityEntityTypes.Workspace,
+                relatedEntityId: workspaceId,
+                actionUrl: $"/Workspace/Details/{workspaceId}");
+        }
 
         try
         {
@@ -403,6 +437,22 @@ public sealed class WorkspaceService : IWorkspaceService
         }
 
         membership.IsActive = false;
+
+        if (membership.UserId != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+            var workspaceName = await WorkspaceNameAsync(workspaceId);
+
+            _dbContext.AddNotification(
+                userId: membership.UserId,
+                type: NotificationType.WorkspaceMembership,
+                title: "Removed from workspace",
+                message: $"{actorName} removed you from \"{workspaceName}\".",
+                relatedEntityType: ActivityEntityTypes.Workspace,
+                relatedEntityId: workspaceId,
+                actionUrl: $"/Workspace/Details/{workspaceId}");
+        }
 
         try
         {
@@ -482,6 +532,14 @@ public sealed class WorkspaceService : IWorkspaceService
             actionType: ActivityActionType.Updated,
             description: $"Workspace \"{trimmedName}\" was updated.");
 
+        await NotifyWorkspaceAudienceAsync(
+            workspace.Id,
+            actorUserId,
+            NotificationType.WorkspaceUpdate,
+            "Workspace updated",
+            actorName => $"{actorName} updated workspace \"{trimmedName}\".",
+            $"/Workspace/Details/{workspace.Id}");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -542,6 +600,14 @@ public sealed class WorkspaceService : IWorkspaceService
             actionType: ActivityActionType.Archived,
             description: $"Workspace \"{workspace.Name}\" was archived.");
 
+        await NotifyWorkspaceAudienceAsync(
+            workspace.Id,
+            actorUserId,
+            NotificationType.WorkspaceArchived,
+            "Workspace archived",
+            actorName => $"{actorName} archived workspace \"{workspace.Name}\".",
+            "/Workspace/Archived");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -601,6 +667,14 @@ public sealed class WorkspaceService : IWorkspaceService
             actionType: ActivityActionType.Restored,
             description: $"Workspace \"{workspace.Name}\" was restored.");
 
+        await NotifyWorkspaceAudienceAsync(
+            workspace.Id,
+            actorUserId,
+            NotificationType.WorkspaceRestored,
+            "Workspace restored",
+            actorName => $"{actorName} restored workspace \"{workspace.Name}\".",
+            $"/Workspace/Details/{workspace.Id}");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -655,6 +729,50 @@ public sealed class WorkspaceService : IWorkspaceService
     // The user's role in a workspace and whether it is archived, or null
     // when they are not an active member. Unlike GetActiveRoleAsync this
     // also sees archived workspaces, which restoring needs.
+    private async System.Threading.Tasks.Task NotifyWorkspaceAudienceAsync(
+        Guid workspaceId,
+        string actorUserId,
+        NotificationType type,
+        string title,
+        Func<string, string> buildMessage,
+        string actionUrl)
+    {
+        var recipients = NotificationRecipients.Excluding(
+            await NotificationRecipients.WorkspaceMembersAsync(
+                _dbContext, workspaceId),
+            actorUserId);
+
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        var actorName = await NotificationRecipients.DisplayNameAsync(
+            _dbContext, actorUserId);
+        var message = buildMessage(actorName);
+
+        foreach (var recipientId in recipients)
+        {
+            _dbContext.AddNotification(
+                userId: recipientId,
+                type: type,
+                title: title,
+                message: message,
+                relatedEntityType: ActivityEntityTypes.Workspace,
+                relatedEntityId: workspaceId,
+                actionUrl: actionUrl);
+        }
+    }
+
+    private async Task<string> WorkspaceNameAsync(Guid workspaceId)
+    {
+        return await _dbContext.Workspaces
+            .AsNoTracking()
+            .Where(workspace => workspace.Id == workspaceId)
+            .Select(workspace => workspace.Name)
+            .SingleOrDefaultAsync() ?? "the workspace";
+    }
+
     private async Task<(WorkspaceRole Role, bool IsArchived)?> GetMembershipStateAsync(
         Guid workspaceId,
         string userId)

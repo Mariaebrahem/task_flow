@@ -5,6 +5,7 @@ using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Projects.Models;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Notifications;
 
 namespace TaskFlow.Services.Projects;
 
@@ -398,6 +399,21 @@ public sealed class ProjectService : IProjectService
             _dbContext.ProjectMembers.Add(membership);
         }
 
+        if (targetUser.Id != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+
+            _dbContext.AddNotification(
+                userId: targetUser.Id,
+                type: NotificationType.ProjectMembership,
+                title: "Added to project",
+                message: $"{actorName} added you to \"{project.Name}\" as {role}.",
+                relatedEntityType: ActivityEntityTypes.Project,
+                relatedEntityId: projectId,
+                actionUrl: $"/Project/Details/{projectId}");
+        }
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -466,7 +482,23 @@ public sealed class ProjectService : IProjectService
             }
         }
 
+        var previousRole = membership.Role;
         membership.Role = role;
+
+        if (previousRole != role && membership.UserId != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+
+            _dbContext.AddNotification(
+                userId: membership.UserId,
+                type: NotificationType.RoleChange,
+                title: "Project role changed",
+                message: $"{actorName} changed your role in \"{project.Name}\" to {role}.",
+                relatedEntityType: ActivityEntityTypes.Project,
+                relatedEntityId: projectId,
+                actionUrl: $"/Project/Details/{projectId}");
+        }
 
         try
         {
@@ -530,6 +562,21 @@ public sealed class ProjectService : IProjectService
         }
 
         membership.IsActive = false;
+
+        if (membership.UserId != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+
+            _dbContext.AddNotification(
+                userId: membership.UserId,
+                type: NotificationType.ProjectMembership,
+                title: "Removed from project",
+                message: $"{actorName} removed you from \"{project.Name}\".",
+                relatedEntityType: ActivityEntityTypes.Project,
+                relatedEntityId: projectId,
+                actionUrl: $"/Project/Details/{projectId}");
+        }
 
         try
         {
@@ -702,6 +749,14 @@ public sealed class ProjectService : IProjectService
             actionType: ActivityActionType.Updated,
             description: $"Project \"{trimmedName}\" was updated.");
 
+        await NotifyProjectAudienceAsync(
+            project.Id,
+            actorUserId,
+            NotificationType.ProjectUpdate,
+            "Project updated",
+            actorName => $"{actorName} updated project \"{trimmedName}\".",
+            $"/Project/Details/{project.Id}");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -775,6 +830,14 @@ public sealed class ProjectService : IProjectService
             oldValue: previousStatus.ToString(),
             newValue: status.ToString());
 
+        await NotifyProjectAudienceAsync(
+            project.Id,
+            actorUserId,
+            NotificationType.ProjectStatus,
+            "Project status changed",
+            actorName => $"{actorName} changed \"{project.Name}\" to {StatusName(status)}.",
+            $"/Project/Details/{project.Id}");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -833,6 +896,14 @@ public sealed class ProjectService : IProjectService
             actionType: ActivityActionType.Archived,
             description: $"Project \"{project.Name}\" was archived.");
 
+        await NotifyProjectAudienceAsync(
+            project.Id,
+            actorUserId,
+            NotificationType.ProjectArchived,
+            "Project archived",
+            actorName => $"{actorName} archived project \"{project.Name}\".",
+            "/Project/ArchivedProjects");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -890,6 +961,14 @@ public sealed class ProjectService : IProjectService
             entityId: project.Id,
             actionType: ActivityActionType.Restored,
             description: $"Project \"{project.Name}\" was restored.");
+
+        await NotifyProjectAudienceAsync(
+            project.Id,
+            actorUserId,
+            NotificationType.ProjectRestored,
+            "Project restored",
+            actorName => $"{actorName} restored project \"{project.Name}\".",
+            $"/Project/Details/{project.Id}");
 
         try
         {
@@ -987,6 +1066,56 @@ public sealed class ProjectService : IProjectService
                 project.Team.Name,
                 project.Team.Workspace.Name))
             .ToListAsync();
+    }
+
+    // Notifies the active project members, never the actor, with one row
+    // per person. The actor name is loaded only when someone will receive
+    // the notification.
+    private async System.Threading.Tasks.Task NotifyProjectAudienceAsync(
+        Guid projectId,
+        string actorUserId,
+        NotificationType type,
+        string title,
+        Func<string, string> buildMessage,
+        string actionUrl)
+    {
+        var recipients = NotificationRecipients.Excluding(
+            await NotificationRecipients.ProjectMembersAsync(
+                _dbContext, projectId),
+            actorUserId);
+
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        var actorName = await NotificationRecipients.DisplayNameAsync(
+            _dbContext, actorUserId);
+        var message = buildMessage(actorName);
+
+        foreach (var recipientId in recipients)
+        {
+            _dbContext.AddNotification(
+                userId: recipientId,
+                type: type,
+                title: title,
+                message: message,
+                relatedEntityType: ActivityEntityTypes.Project,
+                relatedEntityId: projectId,
+                actionUrl: actionUrl);
+        }
+    }
+
+    private static string StatusName(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.OnHold => "on hold",
+            ProjectStatus.Completed => "completed",
+            ProjectStatus.Cancelled => "cancelled",
+            ProjectStatus.Active => "active",
+            _ => "planned"
+        };
     }
 
     // What the user can do around one project, including archived ones
