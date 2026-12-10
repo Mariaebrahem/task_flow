@@ -4,8 +4,7 @@
 }
 
 <div class="overview">
-    <header class="overview-hero">
-        <partial name="_GlassOrnaments" />
+    <header class="app-page-heading">
         <div>
             <h1>Notifications</h1>
             <p>@(Model.UnreadCount == 0 ? "You’re all caught up." : $"{Model.UnreadCount} unread")</p>
@@ -14,7 +13,7 @@
         @if (Model.UnreadCount > 0)
         {
             <form asp-controller="Notification" asp-action="MarkAllRead" method="post">
-                <button type="submit" class="btn btn-primary">
+                <button type="submit" class="btn btn-primary app-primary">
                     <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
                 </button>
             </form>

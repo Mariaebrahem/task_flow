@@ -1,0 +1,22 @@
+@model IReadOnlyList<string>
+@if (Model.Count > 0)
+{
+    <ul class="app-member-stack" aria-label="Active members">
+        @foreach (var name in Model.Take(4))
+        {
+            var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var initials = words.Length switch
+            {
+                0 => "?",
+                1 => System.Globalization.StringInfo.GetNextTextElement(words[0]).ToUpperInvariant(),
+                _ => (System.Globalization.StringInfo.GetNextTextElement(words[0])
+                    + System.Globalization.StringInfo.GetNextTextElement(words[^1])).ToUpperInvariant()
+            };
+            <li title="@name"><span aria-hidden="true">@initials</span><span class="visually-hidden">@name</span></li>
+        }
+        @if (Model.Count > 4)
+        {
+            <li><span aria-hidden="true">+@(Model.Count - 4)</span><span class="visually-hidden">@(Model.Count - 4) more members</span></li>
+        }
+    </ul>
+}

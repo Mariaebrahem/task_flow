@@ -9,6 +9,10 @@
     var projectList = Url.Action("MyProjects", "Project");
     var teamPicker = Url.Action("Index", "Workspace", new { browse = "teams" });
     var boardPicker = Url.Action("MyProjects", "Project", new { browse = "boards" });
+    var setupUrl = Url.Action("Index", "Dashboard", new { setup = "welcome" });
+    var startBoardUrl = User.Identity?.IsAuthenticated == true
+        ? setupUrl
+        : Url.Action("Register", "Account", new { returnUrl = setupUrl });
     var taskPicker = Url.Action("MyProjects", "Project", new { browse = "tasks" });
     var workSteps = new[]
     {
@@ -43,16 +47,10 @@
       <div class="intro">
         <h1 id="home-title" tabindex="-1">See the work.<em>Move it forward.</em></h1>
         <p>Give every task a home, an owner, and a next step. Bring your team’s work together on one board.</p>
-        @if (User.Identity?.IsAuthenticated == true)
-        {
-            <a class="primary" href="@workspaceList">Open my workspaces <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
-            <a class="hero-secondary" href="@projectList">My projects</a>
-        }
-        else
-        {
-            <a class="primary" asp-controller="Account" asp-action="Register">Get started <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
-            <a class="hero-secondary" href="#work-map">See how it works</a>
-        }
+        <div class="hero-actions">
+            <a class="primary" href="@startBoardUrl">Get started <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+            <a class="hero-secondary" href="#work-map">See how it works <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </div>
       </div>
       <div class="character"><img src="~/brand/taskflow-character.webp" asp-append-version="true" width="1254" height="1254" alt="A little folded task card waving hello." fetchpriority="high"></div>
     </section>
@@ -116,6 +114,7 @@
             </nav>
         }
     </section>
+    <partial name="_Pricing" />
     <section id="board" class="board-page" hidden aria-labelledby="board-title">
         <partial name="_BreadcrumbTrail" model="sampleTrail" />
         <div class="board-frame">

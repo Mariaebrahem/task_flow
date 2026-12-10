@@ -1,0 +1,40 @@
+@{
+    Layout = "_Layout";
+    ViewData["AccountShell"] = true;
+}
+
+<div class="account-split">
+    <aside class="account-showcase">
+        <a class="account-brand account-desktop-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
+            <partial name="_TaskFlowBrand" />
+        </a>
+        <div class="account-showcase-content">
+            <p class="account-showcase-title">See the work.<br />Move it forward.</p>
+            <p class="account-showcase-copy">A clear home for every task, owner and next step.</p>
+
+            <div class="account-progress-card" aria-hidden="true">
+                <span class="account-card-handle"></span>
+                <p class="account-card-label">Sprint 4</p>
+                <p class="account-card-title">Website relaunch</p>
+                <div class="account-card-track"><span></span></div>
+                <div class="account-card-meta">
+                    <span>12 tasks complete</span>
+                    <span>68%</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <div class="account-form-side">
+        <div class="account-form-wrapper">
+            <a class="account-brand account-mobile-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
+                <partial name="_TaskFlowBrand" />
+            </a>
+            @RenderBody()
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

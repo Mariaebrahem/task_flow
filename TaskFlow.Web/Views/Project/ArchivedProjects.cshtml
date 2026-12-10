@@ -1,28 +1,24 @@
 @model IReadOnlyList<TaskFlow.Services.Projects.Models.MyArchivedProjectItem>
 
 @{
-    ViewData["Title"] = "Archived Projects";
+    ViewData["Title"] = "My Projects";
 
     var workspaceId = ViewData["WorkspaceId"] is Guid id ? id : (Guid?)null;
     var workspaceName = ViewData["WorkspaceName"] as string;
+    ViewData["ShellWorkspaceId"] = workspaceId;
+    var archiveTabs = (Url.Action("MyProjects", new { workspaceId })!, Url.Action("ArchivedProjects", new { workspaceId })!, true);
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<header class="app-page-heading">
     <div>
-        <a asp-action="MyProjects"
-           asp-route-workspaceId="@workspaceId"
-           class="text-decoration-none">
-            &larr; My Projects
-        </a>
-        <h1 class="h2 mt-2 mb-1">Archived Projects</h1>
+        <h1>My Projects</h1>
         <p class="text-muted mb-0">
             @(workspaceId.HasValue
                 ? $"Archived projects in {workspaceName}."
                 : "Archived projects from every team you manage.")
-            Nothing is deleted; restore one to make it active again.
         </p>
     </div>
-</div>
+</header>
 
 @if (TempData["Success"] is not null)
 {
@@ -40,23 +36,13 @@
     </div>
 }
 
-@if (Model.Count == 0)
-{
-    <div class="card border-0 shadow-sm">
-        <div class="card-body text-center py-5">
-            <h2 class="h4">No archived projects</h2>
-            <p class="text-muted mb-0">
-                @(workspaceId.HasValue
-                    ? "Projects you archive in this workspace will appear here."
-                    : "Projects you archive will appear here, across all your teams.")
-            </p>
-        </div>
+<div data-filter-list>
+    <div class="app-list-toolbar">
+        <partial name="_ProjectListFilters" />
+        <partial name="_AppArchiveTabs" model="archiveTabs" />
     </div>
-}
-else
-{
-    <div class="card shadow-sm">
-        <div class="table-responsive">
+    <div class="app-project-table">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Archived projects">
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
@@ -71,7 +57,7 @@ else
                 <tbody>
                     @foreach (var project in Model)
                     {
-                        <tr>
+                        <tr data-filter-item data-status="@project.Status">
                             <td class="fw-semibold">@project.Name</td>
                             <td>@project.TeamName</td>
                             <td>@project.WorkspaceName</td>
@@ -96,8 +82,9 @@ else
                             </td>
                         </tr>
                     }
+                    <tr data-filter-empty hidden="@(Model.Count > 0)"><td colspan="6" class="text-center text-muted">@(Model.Count == 0 ? "No archived projects." : "No archived projects match these filters.")</td></tr>
                 </tbody>
             </table>
         </div>
     </div>
-}
+</div>

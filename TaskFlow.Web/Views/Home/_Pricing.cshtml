@@ -1,0 +1,69 @@
+@{
+    var boardPicker = Url.Action("Index", "Dashboard", new { setup = "welcome" });
+    var startBoardUrl = User.Identity?.IsAuthenticated == true
+        ? boardPicker
+        : Url.Action("Register", "Account", new { returnUrl = boardPicker });
+    var plans = new[]
+    {
+        (Name: "Free", Description: "For individuals and small projects.", Monthly: 0, YearlyMonthly: 0m, Featured: false,
+            Features: new[] { "Personal boards", "Work-in-progress limits", "Task labels and due dates" }),
+        (Name: "Team", Description: "For teams ready to plan and deliver together.", Monthly: 8, YearlyMonthly: 6.4m, Featured: true,
+            Features: new[] { "Boards and WIP limits", "Team roles and permissions", "Task filters and checklists", "Project dashboards" }),
+        (Name: "Business", Description: "For organizations managing work across teams.", Monthly: 16, YearlyMonthly: 12.8m, Featured: false,
+            Features: new[] { "Everything in Team", "Project reports", "Cross-team workspaces", "Activity history" })
+    };
+}
+
+<section id="pricing" class="pricing-section" aria-labelledby="pricing-title">
+    <div class="pricing-heading">
+        <div>
+            <p class="pricing-eyebrow">Clear from day one</p>
+            <h2 id="pricing-title" tabindex="-1">Simple plans for every team.</h2>
+            <p>Start free, then add the planning and reporting power your team needs.</p>
+        </div>
+        <fieldset class="pricing-period">
+            <legend class="visually-hidden">Pricing period</legend>
+            <input class="visually-hidden" type="radio" name="pricing-period" id="pricing-monthly" checked />
+            <label for="pricing-monthly">Monthly</label>
+            <input class="visually-hidden" type="radio" name="pricing-period" id="pricing-yearly" />
+            <label for="pricing-yearly">Yearly</label>
+        </fieldset>
+    </div>
+
+    <div class="pricing-plans">
+        @foreach (var plan in plans)
+        {
+            <article class="pricing-plan @(plan.Featured ? "pricing-featured" : null)">
+                <header>
+                    <h3>@plan.Name</h3>
+                    <p>@plan.Description</p>
+                </header>
+
+                @if (plan.Monthly == 0)
+                {
+                    <p class="pricing-rate"><span>$</span> <strong>0</strong> <small>forever</small></p>
+                }
+                else
+                {
+                    <p class="pricing-rate pricing-month"><span>$</span> <strong>@plan.Monthly</strong> <small>per user / month</small></p>
+                    <p class="pricing-rate pricing-year"><span>$</span> <strong>@plan.YearlyMonthly.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)</strong> <small>per user / month, billed yearly</small></p>
+                }
+
+                <ul role="list">
+                    @foreach (var feature in plan.Features)
+                    {
+                        <li><i class="bi bi-check2" aria-hidden="true"></i> @feature</li>
+                    }
+                </ul>
+
+                <a class="pricing-cta" href="@startBoardUrl">
+                    Start a board
+                    @if (plan.Featured)
+                    {
+                        <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                    }
+                </a>
+            </article>
+        }
+    </div>
+</section>

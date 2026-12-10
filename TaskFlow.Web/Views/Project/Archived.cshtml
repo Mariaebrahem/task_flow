@@ -1,6 +1,8 @@
 ﻿@model TaskFlow.Web.Models.ArchivedProjectListViewModel
 @{
     ViewData["Title"] = "Archived Projects";
+    ViewData["ShellWorkspaceId"] = Model.WorkspaceId;
+    var archiveTabs = (Url.Action("Index", new { Model.TeamId, Model.WorkspaceId })!, Url.Action("Archived", new { Model.TeamId, Model.WorkspaceId })!, true);
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { teamId = Model.TeamId, current = "Archived projects" })
@@ -10,8 +12,8 @@
         <h1 class="h2 mb-1">Archived projects</h1>
         <p class="text-muted mb-0">Projects in @Model.TeamName that you have permission to restore.</p>
     </div>
-    <a asp-action="Index" asp-route-teamId="@Model.TeamId" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Active projects</a>
 </header>
+    <partial name="_AppArchiveTabs" model="archiveTabs" />
 
 @if (TempData["Success"] is not null)
 {

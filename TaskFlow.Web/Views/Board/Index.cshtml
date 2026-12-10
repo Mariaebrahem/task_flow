@@ -2,27 +2,21 @@
 
 @{
     ViewData["Title"] = "Boards";
+    var archiveTabs = (Url.Action("Index", new { Model.ProjectId, Model.TeamId })!, Url.Action("Archived", new { Model.ProjectId, Model.TeamId })!, false);
+    ViewData["ShellProjectId"] = Model.ProjectId;
 }
 
 <div class="container py-4">
 
     @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, current = "Boards" })
 
-    <header class="section-banner mb-4">
-        <partial name="_GlassOrnaments" />
+    <header class="app-page-heading">
         <div>
             <h1 class="h2 mb-1">Boards</h1>
             <p class="text-muted mb-0">Boards in @Model.ProjectName.</p>
         </div>
 
         <div class="section-actions">
-            <a asp-controller="Board"
-               asp-action="Archived"
-               asp-route-projectId="@Model.ProjectId"
-               asp-route-teamId="@Model.TeamId"
-               class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
-            </a>
             <a asp-controller="Board"
                asp-action="Create"
                asp-route-projectId="@Model.ProjectId"
@@ -32,6 +26,7 @@
             </a>
         </div>
     </header>
+    <partial name="_AppArchiveTabs" model="archiveTabs" />
 
     @if (TempData["SuccessMessage"] is not null)
     {

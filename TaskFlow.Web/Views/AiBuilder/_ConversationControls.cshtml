@@ -1,0 +1,12 @@
+@model bool
+<aside class="session-sidebar" aria-label="Conversations">
+    <button type="button" id="resetChat" class="new-chat-button" aria-label="New chat"><i class="bi bi-plus-lg" aria-hidden="true"></i> New chat</button>
+    <details class="session-history" open="@(!Model)">
+        <summary class="recent-label">History</summary>
+        <div class="history-content">
+            <p id="historyStatus" class="history-status" role="status"></p>
+            <nav id="sessionList" class="session-list" aria-label="Recent conversations"></nav>
+            <button type="button" id="retryHistory" class="btn btn-sm btn-outline-secondary d-none">Retry history</button>
+        </div>
+    </details>
+</aside>

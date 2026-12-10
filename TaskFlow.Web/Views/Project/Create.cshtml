@@ -1,5 +1,6 @@
 @model TaskFlow.Web.Models.CreateProjectViewModel
 @{
+    var setup = Context.Request.Query["setup"] == "welcome" ? "welcome" : null;
     ViewData["Title"] = "Create Project";
     var teamId = (Guid?)ViewData["TeamId"];
     var workspaceId = (Guid?)ViewData["WorkspaceId"];
@@ -12,7 +13,7 @@
         <div class="card shadow-sm">
             <div class="card-body p-4 p-md-5">
                 <h1 class="h3 mb-4">Create project</h1>
-                <form asp-action="Create" asp-route-teamId="@teamId" asp-route-workspaceId="@workspaceId" method="post">
+                <form asp-action="Create" asp-route-teamId="@teamId" asp-route-workspaceId="@workspaceId" asp-route-setup="@setup" method="post" data-setup-submit="@(setup is null ? null : "Project")">
                     <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                     <div class="mb-3">
                         <label asp-for="Name" class="form-label"></label>

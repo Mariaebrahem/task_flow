@@ -1,192 +1,99 @@
-﻿@model TaskFlow.Web.Models.DashboardViewModel
-@using TaskFlow.Data.Enums
+@model TaskFlow.Web.Models.DashboardViewModel
+@using System.Security.Claims
+@inject Microsoft.AspNetCore.Identity.UserManager<TaskFlow.Data.Entities.ApplicationUser> Users
+@inject TaskFlow.Services.Activity.IActivityLogService Activity
 @{
-    ViewData["Title"] = "Dashboard";
-
-    string PriorityBadge(TaskPriority priority) => priority switch
+    var setup = Context.Request.Query["setup"].ToString();
+    var inSetup = setup is "welcome" or "project" or "board" or "task";
+    var myBoards = Context.Request.Query["myBoards"] == "1";
+    var searching = Context.Request.Query.ContainsKey("workQuery");
+    ViewData["Title"] = inSetup ? "Get started" : myBoards ? "My Boards" : searching ? "Search" : "Home";
+    if (inSetup && Guid.TryParse(Context.Request.Query["workspaceId"], out var workspaceId))
     {
-        TaskPriority.Critical => "text-bg-danger",
-        TaskPriority.High => "text-bg-warning",
-        TaskPriority.Medium => "text-bg-info",
-        _ => "text-bg-secondary"
-    };
+        ViewData["ShellWorkspaceId"] = workspaceId;
+    }
 }
 
-@{
-    var summary = Model.Summary;
+@if (inSetup)
+{
+    <partial name="_Setup" />
 }
+else if (searching || myBoards)
+{
+    <partial name="_WorkSearch" model="myBoards" />
+}
+else
+{
+    var user = await Users.GetUserAsync(User);
+    var name = user?.FirstName;
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    var activities = new List<TaskFlow.Services.Activity.Models.ActivityLogItem>();
+    foreach (var project in Model.Projects.Take(4))
+    {
+        activities.AddRange(await Activity.GetProjectActivityAsync(project.ProjectId, userId, take: 4));
+    }
+    var recent = activities.OrderByDescending(item => item.CreatedAt).Take(4).ToArray();
 
-<div class="overview">
-    <header class="overview-hero">
-        <partial name="_GlassOrnaments" />
+    <header class="app-page-heading">
         <div>
-            <h1>Dashboard</h1>
-            <p>See what’s assigned to you and how your projects are progressing.</p>
+            <h1><span data-app-greeting>Welcome</span>@(string.IsNullOrWhiteSpace(name) ? "" : $", {name}")</h1>
+            <p>Here’s what needs your attention across TaskFlow.</p>
         </div>
-        <div class="section-actions">
-            <a asp-controller="Project" asp-action="MyProjects" class="btn btn-primary">
-                My projects <i class="bi bi-arrow-right" aria-hidden="true"></i>
-            </a>
-        </div>
+        @if (Model.Projects.Count == 0)
+        {
+            <a class="btn btn-primary app-primary" asp-action="Index" asp-route-setup="welcome">Get started <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        }
     </header>
 
-    <dl class="overview-metrics" aria-label="Work summary">
-        <div>
-            <dt><i class="bi bi-folder2-open" aria-hidden="true"></i> Active projects</dt>
-            <dd>@summary.ActiveProjects</dd>
-        </div>
-        <div>
-            <dt><i class="bi bi-card-checklist" aria-hidden="true"></i> Open tasks</dt>
-            <dd>@summary.OpenTasks</dd>
-        </div>
-        <div class="@(summary.OverdueTasks > 0 ? "overview-metric-alert" : null)">
-            <dt><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Overdue</dt>
-            <dd>@summary.OverdueTasks</dd>
-        </div>
-        <div>
-            <dt><i class="bi bi-calendar-event" aria-hidden="true"></i> Due today</dt>
-            <dd>@summary.DueTodayTasks</dd>
-        </div>
-        <div>
-            <dt><i class="bi bi-check2-circle" aria-hidden="true"></i> Completed</dt>
-            <dd>@summary.CompletedTasks</dd>
-        </div>
-        <div>
-            <dt><a asp-controller="Notification" asp-action="Index"><i class="bi bi-bell" aria-hidden="true"></i> Unread notifications</a></dt>
-            <dd>@summary.UnreadNotifications</dd>
-        </div>
-    </dl>
+    <div class="app-home-grid">
+        <section class="app-panel" aria-labelledby="app-open-tasks">
+            <header><h2 id="app-open-tasks">My open tasks</h2><span class="app-status app-status-accent">@Model.Summary.DueThisWeekTasks due this week</span></header>
+            @if (Model.MyTasks.Count == 0)
+            {
+                <p class="text-muted">Nothing is assigned to you right now.</p>
+            }
+            else
+            {
+                <ul class="app-task-feed">
+                    @foreach (var task in Model.MyTasks)
+                    {
+                        <li>
+                            <span class="app-feed-dot @(task.IsOverdue ? "app-feed-dot-overdue" : null)" aria-hidden="true"></span>
+                            <div>
+                                <a asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskId">@task.Title</a>
+                                <small>@task.BoardName · @task.Priority</small>
+                            </div>
+                            @if (task.DueDate is DateTime due)
+                            {
+                                <time class="@(task.IsOverdue ? "text-danger" : null)" datetime="@due.ToString("yyyy-MM-dd")">
+                                    @(task.IsOverdue ? "Overdue · " : "")@due.ToString("MMM d")
+                                </time>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
 
-    <div class="row g-4">
-        <div class="col-lg-8">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <h2 class="h5 mb-0">My tasks</h2>
-                    <span class="small text-muted">@Model.MyTasks.Count open</span>
-                </div>
-
-                @if (Model.MyTasks.Count == 0)
-                {
-                    <div class="card-body text-center py-5">
-                        <i class="bi bi-check2-circle display-5 text-muted"></i>
-                        <p class="text-muted mt-3 mb-0">Nothing is assigned to you right now.</p>
-                    </div>
-                }
-                else
-                {
-                    <div class="table-responsive" tabindex="0" role="region" aria-label="Assigned tasks table">
-                        <table class="table align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Task</th>
-                                    <th scope="col">Project</th>
-                                    <th scope="col">Column</th>
-                                    <th scope="col">Priority</th>
-                                    <th scope="col">Due</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var task in Model.MyTasks)
-                                {
-                                    <tr>
-                                        <td>
-                                            <a asp-controller="Task"
-                                               asp-action="Details"
-                                               asp-route-id="@task.TaskId"
-                                               class="text-decoration-none">
-                                                @task.Title
-                                            </a>
-                                        </td>
-                                        <td>
-                                            <div>@task.ProjectName</div>
-                                            <small class="text-muted">@task.BoardName</small>
-                                        </td>
-                                        <td>@task.ColumnName</td>
-                                        <td>
-                                            <span class="badge @PriorityBadge(task.Priority)">
-                                                @task.Priority
-                                            </span>
-                                        </td>
-                                        <td class="@(task.IsOverdue ? "text-danger fw-semibold" : "")">
-                                            @(task.DueDate.HasValue
-                                                ? task.DueDate.Value.ToString("d")
-                                                : "—")
-
-                                            @if (task.IsOverdue)
-                                            {
-                                                <span class="badge text-bg-danger ms-1">Overdue</span>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
-            </div>
-        </div>
-
-        <div class="col-lg-4">
-            <div class="card shadow-sm h-100">
-                <div class="card-header"><h2 class="h5 mb-0">Project progress</h2></div>
-
+        <div class="app-home-side">
+            <section class="app-panel" aria-labelledby="app-project-progress">
+                <header><h2 id="app-project-progress">Project progress</h2></header>
                 @if (Model.Projects.Count == 0)
                 {
-                    <div class="card-body text-center py-5">
-                        <i class="bi bi-folder-x display-5 text-muted"></i>
-                        <p class="text-muted mt-3 mb-0">No projects you can open yet.</p>
-                    </div>
+                    <p class="text-muted">No projects you can open yet.</p>
                 }
-                else
+                @foreach (var project in Model.Projects)
                 {
-                    <div class="card-body">
-                        @foreach (var project in Model.Projects)
-                        {
-                            <div class="overview-project">
-                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                    <div>
-                                        <a asp-controller="Project"
-                                           asp-action="Details"
-                                           asp-route-id="@project.ProjectId"
-                                           class="fw-semibold text-decoration-none">
-                                            @project.ProjectName
-                                        </a>
-                                        <span class="badge text-bg-light border ms-1">@project.Status</span>
-                                        <div class="small text-muted">@project.TeamName</div>
-                                    </div>
-
-                                    <div class="text-end small">
-                                        <div>@project.CompletedTasks / @project.TotalTasks</div>
-                                        @if (project.OverdueTasks > 0)
-                                        {
-                                            <div class="text-danger">@project.OverdueTasks overdue</div>
-                                        }
-                                        <div class="mt-1">
-                                            <a asp-controller="Dashboard"
-                                               asp-action="ProjectReport"
-                                               asp-route-id="@project.ProjectId"
-                                               class="text-decoration-none">
-                                                Report
-                                            </a>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="progress"
-                                     role="progressbar"
-                                     aria-label="@project.ProjectName completion"
-                                     aria-valuenow="@project.CompletionPercent"
-                                     aria-valuemin="0"
-                                     aria-valuemax="100"
-                                     style="height: 8px;">
-                                    <div class="progress-bar"
-                                         style="width: @(project.CompletionPercent)%;"></div>
-                                </div>
-                            </div>
-                        }
+                    <div class="app-project-progress">
+                        <div><a asp-controller="Dashboard" asp-action="ProjectReport" asp-route-id="@project.ProjectId">@project.ProjectName</a><span>@project.CompletionPercent%</span></div>
+                        <progress max="100" value="@project.CompletionPercent" aria-label="@project.ProjectName completion"></progress>
                     </div>
                 }
-            </div>
+            </section>
+            <section class="app-panel" aria-labelledby="app-recent-activity">
+                <header><h2 id="app-recent-activity">Recent project activity</h2></header>
+                <partial name="~/Views/Activity/_ActivityFeed.cshtml" model="recent" />
+            </section>
         </div>
     </div>
-</div>
+}

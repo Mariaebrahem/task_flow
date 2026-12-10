@@ -1,64 +1,78 @@
 @model TaskFlow.Web.Models.RegisterViewModel
 @{
+    Layout = "_AccountLayout";
     ViewData["Title"] = "Register";
 }
 
-<div class="register-panel mx-auto">
-    <div class="card auth-card shadow-sm">
-        <div class="card-body register-body">
-            <h1 class="h3 mb-3 text-center">Create your account</h1>
-            <form asp-action="Register" method="post">
-                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
-                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+<div class="account-form-heading">
+    <span class="account-form-icon" aria-hidden="true"><i class="bi bi-person-plus"></i></span>
+    <h1>Create your account</h1>
+    <p>Start organizing work in a few moments.</p>
+</div>
 
-                <div class="row">
-                    <div class="col-6 mb-2">
-                        <label asp-for="FirstName" class="form-label"></label>
-                        <input asp-for="FirstName" class="form-control" autocomplete="given-name" />
-                        <span asp-validation-for="FirstName" class="text-danger"></span>
-                    </div>
-                    <div class="col-6 mb-2">
-                        <label asp-for="LastName" class="form-label"></label>
-                        <input asp-for="LastName" class="form-control" autocomplete="family-name" />
-                        <span asp-validation-for="LastName" class="text-danger"></span>
-                    </div>
-                </div>
+<form asp-action="Register" method="post" class="account-form">
+    <input type="hidden" name="returnUrl" value="@(ViewData["ReturnUrl"] as string ?? Url.Action("Index", "Dashboard", new { setup = "welcome" }))" />
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
 
-                <div class="mb-2">
-                    <label asp-for="Email" class="form-label"></label>
-                    <input asp-for="Email" class="form-control" autocomplete="email" autocapitalize="none" spellcheck="false" />
-                    <span asp-validation-for="Email" class="text-danger"></span>
-                </div>
-
-                <div class="mb-2">
-                    <label asp-for="Password" class="form-label"></label>
-                    <div class="input-group">
-                        <input asp-for="Password" class="form-control" autocomplete="new-password" aria-describedby="password-help" />
-                        <button class="btn btn-outline-secondary" type="button" data-toggle-password="Password" aria-controls="Password">Show</button>
-                    </div>
-                    <small id="password-help" class="text-body-secondary">Use at least 8 characters, including a capital letter, a lowercase letter, and a number.</small>
-                    <span asp-validation-for="Password" class="text-danger"></span>
-                </div>
-
-                <div class="mb-3">
-                    <label asp-for="ConfirmPassword" class="form-label"></label>
-                    <div class="input-group">
-                        <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
-                        <button class="btn btn-outline-secondary" type="button" data-toggle-password="ConfirmPassword" aria-controls="ConfirmPassword">Show</button>
-                    </div>
-                    <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
-                </div>
-
-                <button type="submit" class="btn btn-primary w-100">Create account</button>
-            </form>
-
-            <p class="text-center mt-3 mb-0">
-                Already have an account?
-                <a asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]">Log in</a>
-            </p>
+    <div class="account-name-fields">
+        <div class="account-field">
+            <label asp-for="FirstName" class="form-label"></label>
+            <input asp-for="FirstName" class="form-control" autocomplete="given-name" />
+            <span asp-validation-for="FirstName" class="text-danger"></span>
+        </div>
+        <div class="account-field">
+            <label asp-for="LastName" class="form-label"></label>
+            <input asp-for="LastName" class="form-control" autocomplete="family-name" />
+            <span asp-validation-for="LastName" class="text-danger"></span>
         </div>
     </div>
-</div>
+
+    <div class="account-field">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" autocomplete="email" autocapitalize="none"
+               spellcheck="false" placeholder="you@company.com" />
+        <span asp-validation-for="Email" class="text-danger"></span>
+    </div>
+
+    <div class="account-field">
+        <label asp-for="Password" class="form-label"></label>
+        <div class="account-password">
+            <input asp-for="Password" class="form-control" autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="password-help" />
+            <button class="btn account-password-toggle" type="button" data-toggle-password="Password" aria-controls="Password">
+                <i class="bi bi-eye" aria-hidden="true"></i><span data-password-toggle-label>Show</span>
+            </button>
+        </div>
+        <ul id="password-help" class="account-password-rules" role="list">
+            <li data-password-rule="length"><span aria-hidden="true">•</span> 8+ characters</li>
+            <li data-password-rule="digit"><span aria-hidden="true">•</span> A digit (0–9)</li>
+            <li data-password-rule="lowercase"><span aria-hidden="true">•</span> A lowercase letter (a–z)</li>
+            <li data-password-rule="uppercase"><span aria-hidden="true">•</span> An uppercase letter (A–Z)</li>
+        </ul>
+        <p id="password-rule-status" class="visually-hidden" role="status"></p>
+        <span asp-validation-for="Password" class="text-danger"></span>
+    </div>
+
+    <div class="account-field">
+        <div class="account-confirm-heading">
+            <label asp-for="ConfirmPassword" class="form-label"></label>
+            <button id="copy-registration-password" type="button" class="account-copy-password"
+                    aria-controls="ConfirmPassword" disabled>Use password above</button>
+        </div>
+        <div class="account-password">
+            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" autocapitalize="none" spellcheck="false" />
+            <button class="btn account-password-toggle" type="button" data-toggle-password="ConfirmPassword" aria-controls="ConfirmPassword">
+                <i class="bi bi-eye" aria-hidden="true"></i><span data-password-toggle-label>Show</span>
+            </button>
+        </div>
+        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary account-submit">
+        Register <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+    </button>
+</form>
+
+<p class="account-switch">Already registered? <a asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]">Log in</a></p>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

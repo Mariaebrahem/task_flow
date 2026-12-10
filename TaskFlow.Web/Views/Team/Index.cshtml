@@ -1,7 +1,12 @@
 @model TaskFlow.Web.Models.TeamListViewModel
+@using System.Security.Claims
+@inject TaskFlow.Services.Teams.ITeamService TeamService
 @{
+    ViewData["ShellWorkspaceId"] = Model.WorkspaceId;
     var browseArchivedProjects = Context.Request.Query["browse"] == "project-archive";
     ViewData["Title"] = browseArchivedProjects ? "Archived projects by team" : "Teams";
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    var archiveTabs = (Url.Action("Index", new { Model.WorkspaceId })!, Url.Action("Archived", new { Model.WorkspaceId })!, false);
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { workspaceId = Model.WorkspaceId, current = ViewData["Title"] })
@@ -12,12 +17,6 @@
         <p class="text-muted mb-0">@(browseArchivedProjects ? $"Choose a team in {Model.WorkspaceName} to see its archived projects." : $"Teams in {Model.WorkspaceName}.")</p>
     </div>
     <div class="section-actions">
-        @if (!browseArchivedProjects && Model.CanViewArchived)
-        {
-            <a asp-action="Archived" asp-route-workspaceId="@Model.WorkspaceId" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
-            </a>
-        }
         @if (browseArchivedProjects)
         {
             <a asp-controller="Workspace" asp-action="Index" asp-route-browse="project-archive" class="btn btn-outline-primary">Change workspace</a>
@@ -28,6 +27,10 @@
         }
     </div>
 </header>
+@if (!browseArchivedProjects && Model.CanViewArchived)
+{
+    <partial name="_AppArchiveTabs" model="archiveTabs" />
+}
 
 @if (TempData["Success"] is not null)
 {
@@ -67,6 +70,11 @@ else
     <div class="row g-4">
         @foreach (var team in Model.Teams)
         {
+            var members = browseArchivedProjects
+                ? Array.Empty<string>()
+                : (await TeamService.GetTeamMembersAsync(team.Id, userId))
+                    .Where(member => member.IsActive && !string.IsNullOrWhiteSpace(member.DisplayName))
+                    .Select(member => member.DisplayName).ToArray();
             <div class="col-12 col-md-6 col-lg-4">
                 <div class="card glass-card h-100">
                     <div class="card-body d-flex flex-column">
@@ -75,6 +83,7 @@ else
                         {
                             <p class="text-muted">@team.Description</p>
                         }
+                        <partial name="_MemberInitials" model="members" />
                         <div class="section-actions justify-content-between mt-auto">
                             @if (team.CurrentUserRole is not null)
                             {

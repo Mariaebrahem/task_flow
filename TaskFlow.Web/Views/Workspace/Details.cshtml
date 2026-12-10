@@ -2,6 +2,8 @@
 @using TaskFlow.Data.Enums
 @{
     ViewData["Title"] = Model.Name;
+    ViewData["ShellWorkspaceId"] = Model.Id;
+    ViewData["SetupContinueUrl"] = Url.Action("Index", "Dashboard", new { setup = "welcome", workspaceId = Model.Id });
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { workspaceId = Model.Id })

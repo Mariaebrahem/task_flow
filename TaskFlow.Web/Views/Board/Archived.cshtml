@@ -1,19 +1,20 @@
 ﻿@model TaskFlow.Web.Models.Boards.ArchivedBoardListViewModel
 @{
-    ViewData["Title"] = "Archived Boards";
+    ViewData["Title"] = "Boards";
+    ViewData["ShellProjectId"] = Model.ProjectId;
+    var archiveTabs = (Url.Action("Index", new { Model.ProjectId, Model.TeamId })!, Url.Action("Archived", new { Model.ProjectId, Model.TeamId })!, true);
 }
 
 <div class="container py-4">
 
     @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, current = "Archived boards" })
-    <header class="section-banner mb-4">
-        <partial name="_GlassOrnaments" />
+    <header class="app-page-heading">
         <div>
-            <h1 class="h2 mb-1">Archived boards</h1>
+            <h1>Boards</h1>
             <p class="text-muted mb-0">Restoring a board in @Model.ProjectName brings back its columns and active tasks.</p>
         </div>
-        <a asp-action="Index" asp-route-projectId="@Model.ProjectId" asp-route-teamId="@Model.TeamId" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Active boards</a>
     </header>
+    <partial name="_AppArchiveTabs" model="archiveTabs" />
 
     @if (TempData["SuccessMessage"] is not null)
     {

@@ -2,6 +2,8 @@
 
 @{
     ViewData["Title"] = Model.Name;
+    ViewData["ShellProjectId"] = Model.ProjectId;
+    var archiveTabs = (Url.Action("Details", new { id = Model.Id, Model.ProjectId })!, Url.Action("ArchivedTasks", new { boardId = Model.Id })!, false);
     var successMessage = TempData["SuccessMessage"] as string;
 
     // Anyone who may add tasks may also move them (the server checks again).
@@ -31,26 +33,25 @@
     }
 }
 
-<div class="container-fluid py-4">
+<div>
 
-    @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, boardId = Model.Id, boardName = Model.Name })
-
-    <!-- Board Header -->
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <header class="app-page-heading">
 
         <div>
             <div class="d-flex align-items-center gap-2">
-                <h1 class="h2 fw-bold mb-0">@Model.Name</h1>
+                <h1 class="mb-0">@Model.Name</h1>
 
                 @if (Model.IsDefault)
                 {
-                    <span class="badge bg-primary">Default</span>
+                    <span class="app-status">Default</span>
                 }
             </div>
 
-            <p class="text-muted mt-2 mb-0">
-                @(Model.Description ?? "Manage your project tasks and workflow.")
-            </p>
+            <p class="mt-2"><a asp-controller="Project" asp-action="Details" asp-route-id="@Model.ProjectId">@Model.ProjectName</a></p>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="mt-1">@Model.Description</p>
+            }
         </div>
 
         <div class="d-flex flex-wrap gap-2">
@@ -67,11 +68,6 @@
                asp-route-projectId="@Model.ProjectId"
                class="btn btn-outline-primary">
                 <i class="bi bi-list-ul"></i> List view
-            </a>
-
-            <a asp-action="ArchivedTasks" asp-route-boardId="@Model.Id"
-               class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> Task archive
             </a>
 
             @if (Model.CanManage)
@@ -101,7 +97,9 @@
             }
         </div>
 
-    </div>
+    </header>
+
+    <partial name="_AppArchiveTabs" model="archiveTabs" />
 
     <!-- Notifications -->
     @if (successMessage is not null)
@@ -213,7 +211,8 @@
                     ? tasks
                     : Array.Empty<TaskFlow.Services.Tasks.Models.TaskListItem>();
 
-                <section class="board-lane lane" data-board-column="@column.Id" data-column-name="@column.Name"
+                var stage = column.IsCompleted ? "done" : column.IsDefault ? "todo" : "progress";
+                <section class="board-lane lane" data-stage="@stage" data-board-column="@column.Id" data-column-name="@column.Name"
                          data-completed="@column.IsCompleted.ToString().ToLowerInvariant()">
 
                         <!-- Column Header -->
@@ -281,6 +280,10 @@
                                              id="task-@task.Id" data-task-id="@task.Id" data-archive-title="@task.Title"
                                              tabindex="-1" aria-label="@task.Title">
                                         <div class="card-body">
+                                            @if (canMoveTasks)
+                                            {
+                                                <span class="kanban-touch-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+                                            }
                                             @if (task.Labels.Count > 0)
                                             {
                                                 <div class="task-card-labels" aria-label="Labels">

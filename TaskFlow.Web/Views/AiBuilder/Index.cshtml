@@ -8,17 +8,10 @@
 }
 
 <div class="assistant-layout @(embedded ? "assistant-embedded" : null)" dir="ltr">
-    <aside class="session-sidebar">
-        <button type="button" id="resetChat" class="new-chat-button" aria-label="New chat"><i class="bi bi-plus-lg"></i> New chat</button>
-        <details class="session-history" open="@(!embedded)">
-            <summary class="recent-label">History</summary>
-            <div class="history-content">
-                <p id="historyStatus" class="history-status" role="status"></p>
-                <nav id="sessionList" class="session-list" aria-label="Recent conversations"></nav>
-                <button type="button" id="retryHistory" class="btn btn-sm btn-outline-secondary d-none">Retry history</button>
-            </div>
-        </details>
-    </aside>
+    @if (!embedded)
+    {
+        <partial name="_ConversationControls" model="embedded" />
+    }
 
     <section class="chat-main" aria-labelledby="chatTitle">
         <header class="chat-header @(embedded ? "visually-hidden" : null)">
@@ -38,13 +31,17 @@
             <form id="chatForm" class="chat-composer">
                 <label for="attachmentInput" class="attach-button" title="Attach files"><i class="bi bi-paperclip"></i><span class="visually-hidden">Attach files</span></label>
                 <input id="attachmentInput" type="file" class="d-none" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.pdf,.csv,.txt,.md,.json,.docx" />
-                <textarea id="messageInput" rows="1" placeholder="Message the assistant..." aria-label="Message the assistant"></textarea>
+                <textarea id="messageInput" rows="1" placeholder="@(embedded ? "Ask about your work…" : "Message the assistant…")" aria-label="Message the assistant"></textarea>
                 <button id="sendButton" type="submit" class="send-button" aria-label="Send message"><i class="bi bi-arrow-up"></i></button>
             </form>
             <div id="selectedAttachment" class="selected-attachments d-none"></div>
             <p class="composer-hint">Images, PDF, CSV, TXT, MD, JSON or DOCX &bull; up to 6 files, 15 MB each</p>
         </div>
     </section>
+    @if (embedded)
+    {
+        <partial name="_ConversationControls" model="embedded" />
+    }
 </div>
 
 <style>

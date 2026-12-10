@@ -1,0 +1,193 @@
+/* Shared wordmark and navigation */
+.taskflow-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .55em;
+    color: var(--ink);
+    white-space: nowrap;
+}
+.taskflow-wordmark { font-weight: 750; letter-spacing: -.05em; line-height: 1; }
+.taskflow-wordmark > span { color: var(--action-color); }
+.taskflow-mark {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 1.65em;
+    aspect-ratio: 1;
+    border-radius: .48em;
+    background: var(--ink);
+}
+.taskflow-mark i, .taskflow-mark::after {
+    position: absolute;
+    inset-inline-start: 50%;
+    height: 13%;
+    border-radius: 999px;
+    translate: -50%;
+    background: var(--cream);
+}
+.taskflow-mark i:nth-child(1) { top: 17%; width: 70%; }
+.taskflow-mark i:nth-child(2) { top: 38%; width: 33%; }
+.taskflow-mark i:nth-child(3) { top: 56%; inset-inline-start: 59%; width: 34%; background: var(--action-color); }
+.taskflow-mark i:nth-child(4) { top: 75%; width: 32%; }
+.taskflow-mark::after {
+    content: "";
+    top: 60%;
+    inset-inline-start: 81%;
+    width: 5%;
+    height: 5%;
+    background: var(--action-color);
+}
+.workspace-nav {
+    padding: .35rem .65rem;
+    border-radius: 1rem;
+    background: var(--ink);
+    backdrop-filter: none;
+}
+.workspace-nav .navbar-brand {
+    padding: .23rem .48rem .23rem .27rem;
+    border-radius: .68rem;
+    background: var(--cream);
+    font-size: clamp(1.32rem, 1.95vw, 1.85rem);
+}
+.footer-brand {
+    display: inline-flex;
+    font-size: clamp(1.85rem, 3vw, 2.7rem);
+    text-decoration: none;
+}
+.workspace-nav #navigation .nav-link { font-family: inherit; font-size: .94rem; min-height: 2.35rem; }
+.workspace-nav .nav-segments {
+    gap: .15rem; padding: .24rem; border: 1px solid #ffffff35;
+    border-radius: 999px; background: #ffffff17;
+}
+.workspace-nav .nav-segments .nav-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    padding: .36rem .95rem .36rem 1.32rem;
+    white-space: nowrap;
+}
+.workspace-nav .nav-segments .nav-link[aria-current] {
+    background: #ffffff28;
+    box-shadow: inset 0 0 0 1px #ffffff44;
+}
+.workspace-nav .nav-segments .nav-link:is([aria-current], :hover, :focus-visible)::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: .55rem;
+    width: .38rem;
+    aspect-ratio: 1;
+    border: 1px solid #9b574d;
+    border-radius: 50%;
+    background: var(--action-color);
+}
+.workspace-nav .nav-segments .nav-link:is(:hover, :focus-visible) {
+    background: var(--interaction-hover);
+    color: var(--ink);
+}
+.workspace-nav .nav-account-tools .nav-link { font-family: inherit; font-size: .95rem; align-items: center; }
+.workspace-nav .nav-start {
+    display: inline-flex; justify-content: center; align-items: center; gap: .45rem;
+    border-radius: 999px; background: var(--action-color); color: var(--ink);
+}
+@media (min-width: 992px) {
+    .workspace-nav .workspace-nav-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .workspace-nav .navbar-brand { grid-column: 1; justify-self: start; }
+    .workspace-nav .navbar-collapse { grid-column: 2; justify-self: center; }
+    .workspace-nav .nav-account-tools { grid-column: 3; justify-self: end; }
+}
+@media (max-width: 991.98px) {
+    .workspace-nav .nav-segments { margin-block: .5rem; border-radius: .9rem; }
+    .workspace-nav .nav-segments .nav-link { justify-content: start; border-radius: .6rem; }
+    .workspace-nav .nav-guest-actions { display: flex; gap: .45rem; padding: 0 .25rem .5rem; }
+    .workspace-nav #navigation .nav-guest-actions .nav-link { width: auto; }
+}
+
+.pricing-section { width: min(92%, 85rem); margin: clamp(3rem, 7vw, 6.5rem) auto; }
+.pricing-heading {
+    display: flex; justify-content: space-between; align-items: end;
+    gap: 1rem; flex-wrap: wrap; margin-bottom: clamp(1.6rem, 4vw, 3.25rem);
+}
+.pricing-heading h2 {
+    margin: 0 0 .6rem; font-size: clamp(2rem, 4vw, 3.7rem); line-height: 1.08; letter-spacing: -.045em;
+}
+.pricing-heading p { margin: 0; color: var(--muted); }
+.pricing-heading .pricing-eyebrow {
+    margin: 0 0 .6rem;
+    color: var(--coral-ink);
+    font-size: .82rem;
+    font-weight: 750;
+    letter-spacing: .105em;
+    text-transform: uppercase;
+}
+.pricing-period {
+    display: flex; gap: .2rem; min-width: 0; margin: 0; padding: .2rem;
+    border: 1px solid #d8c8b7; border-radius: 999px;
+}
+.pricing-period label {
+    padding: .5rem .85rem; border-radius: 999px; cursor: pointer;
+    color: var(--muted); font-size: .9rem; font-weight: 700;
+}
+.pricing-period input:checked + label { background: var(--paper); color: var(--ink); box-shadow: 0 2px 8px #14213d12; }
+.pricing-period input:focus-visible + label { outline: 2px solid var(--coral-edge); outline-offset: 2px; }
+.pricing-period label:hover { background: var(--coral-tint); color: var(--ink); }
+.pricing-rate.pricing-year, .pricing-section:has(#pricing-yearly:checked) .pricing-month { display: none; }
+.pricing-section:has(#pricing-yearly:checked) .pricing-year { display: flex; }
+.pricing-plans { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr) minmax(0, 1fr); gap: clamp(.85rem, 2vw, 1.5rem); }
+.pricing-plan {
+    display: flex; flex-direction: column;
+    padding: clamp(1.15rem, 2.4vw, 1.85rem); border: 1px solid #dbc7b4; border-radius: 1.15rem;
+    background: var(--paper); box-shadow: 0 8px 28px #14213d0b;
+}
+.pricing-plan header { min-height: 6.3rem; }
+.pricing-plan h3 { margin: 0 0 .45rem; font-size: clamp(1.35rem, 2.2vw, 1.75rem); letter-spacing: -.02em; }
+.pricing-plan header p { margin: 0; color: var(--muted); }
+.pricing-plan:not(.pricing-featured) { margin-block: .72rem; }
+.pricing-plan.pricing-featured {
+    padding: clamp(1.45rem, 3vw, 2.2rem);
+    background: var(--ink);
+    color: var(--cream);
+    border-color: var(--ink);
+    box-shadow: 0 12px 32px #14213d23;
+}
+.pricing-featured header p, .pricing-featured .pricing-rate small { color: #d9cbcb; }
+.pricing-rate { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 1.4rem; }
+.pricing-rate strong { font-size: clamp(2.6rem, 4vw, 4rem); line-height: 1; font-weight: 650; letter-spacing: -.055em; }
+.pricing-rate small { color: var(--muted); }
+.pricing-plan ul { display: grid; gap: .8rem; padding: 0; margin: 0 0 1.65rem; list-style: none; }
+.pricing-plan li { display: flex; gap: .6rem; align-items: center; }
+.pricing-plan li i {
+    display: grid; place-items: center; flex: none; width: 1.35rem; aspect-ratio: 1;
+    border-radius: 50%; background: var(--coral-tint); color: var(--coral-ink);
+}
+.pricing-featured li i { background: #ffffff1a; color: var(--coral-action); }
+.pricing-cta {
+    display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: auto;
+    min-height: 2.8rem; padding: .55rem .7rem; border: 1px solid transparent; border-radius: 999px;
+    background: var(--ink); color: var(--cream); text-decoration: none; font-weight: 700;
+}
+.pricing-featured .pricing-cta { background: var(--action-color); color: var(--ink); }
+.pricing-cta:is(:hover, :focus-visible) { background: var(--coral-tint); color: var(--ink); border-color: var(--coral-hover-edge); }
+@media (max-width: 760px) {
+    .pricing-plans { grid-template-columns: 1fr; }
+    .pricing-plan:not(.pricing-featured) { margin-block: 0; }
+    .pricing-plan header { min-height: auto; margin-bottom: 1rem; }
+}
+
+.assistant-launcher {
+    width: clamp(3.85rem, 5.2vw, 4.5rem);
+    background: var(--action-color);
+}
+.assistant-launcher i { font-size: 1.88rem; line-height: 1; }
+.assistant-launcher::after {
+    content: ""; position: absolute; top: .05rem; right: .18rem; width: .68rem; aspect-ratio: 1;
+    border: 1px solid var(--coral-edge); border-radius: 50%; background: var(--paper);
+}
+body:has(.assistant-launcher) #notification-toast-container { margin-bottom: 5.25rem; }
+
+
+body:has(.assistant-launcher) .site-footer {
+    padding-inline-end: max(var(--footer-gutter), 5.7rem);
+    padding-block-end: .85rem;
+}

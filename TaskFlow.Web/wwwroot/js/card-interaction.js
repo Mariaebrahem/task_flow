@@ -1,5 +1,6 @@
 window.bindCardMovement = function (board, {deck, notice, move, keyboardMovement = true, touchTap}) {
   const lanes = [...board.querySelectorAll('.lane')];
+  const scrollArea = deck.closest(".signed-in-app .app-content");
   const marker = document.createElement('div');
   marker.className = 'marker';
   marker.setAttribute('aria-hidden', 'true');
@@ -70,16 +71,18 @@ window.bindCardMovement = function (board, {deck, notice, move, keyboardMovement
   function scrollAtEdge() {
     if (!gesture || !drag) return;
     const edge = 65;
+    const viewport = scrollArea?.getBoundingClientRect();
+    const top = viewport?.top ?? 0;
+    const bottom = viewport?.bottom ?? innerHeight;
     let speed = 0;
-    if (gesture.y < edge) speed = -Math.ceil((edge - gesture.y) / 4);
-    else if (gesture.y > innerHeight - edge) speed = Math.ceil((gesture.y - innerHeight + edge) / 4);
+    if (gesture.y < top + edge) speed = -Math.ceil((top + edge - gesture.y) / 4);
+    else if (gesture.y > bottom - edge) speed = Math.ceil((gesture.y - bottom + edge) / 4);
     const bounds = deck.getBoundingClientRect();
+    const previousX = deck.scrollLeft;
     if (deck.scrollWidth > deck.clientWidth && gesture.x > bounds.right - 35) deck.scrollLeft += 8;
     if (deck.scrollWidth > deck.clientWidth && gesture.x < bounds.left + 35) deck.scrollLeft -= 8;
-    if (speed) {
-      window.scrollBy({top:speed, behavior:'instant'});
-      pointerTarget();
-    }
+    if (speed) (scrollArea || window).scrollBy({ top: speed, behavior: 'instant' });
+    if (speed || deck.scrollLeft !== previousX) pointerTarget();
     frame = requestAnimationFrame(scrollAtEdge);
   }
   let suppressClick = false;

@@ -1,107 +1,81 @@
 @model IReadOnlyList<TaskFlow.Services.Projects.Models.MyProjectItem>
+@using TaskFlow.Data.Enums
 
 @{
-    var workspaceId = ViewData["WorkspaceId"] is Guid id ? id : (Guid?)null;
+    var workspaceId = ViewData["WorkspaceId"] as Guid?;
     var workspaceName = ViewData["WorkspaceName"] as string;
-    var browseBoards = Context.Request.Query["browse"] == "boards";
-    var browseTasks = Context.Request.Query["browse"] == "tasks";
-    var browseArchivedBoards = Context.Request.Query["browse"] == "board-archive";
-    ViewData["Title"] = browseArchivedBoards ? "Archived boards by project"
-        : browseBoards ? "Boards by project" : browseTasks ? "Tasks by project"
-        : workspaceId.HasValue ? $"Projects in {workspaceName}" : "My Projects";
-    var description = browseArchivedBoards ? "Choose a project to see its archived boards."
-        : browseBoards ? "Choose a project to open its boards."
-        : browseTasks ? "Choose a project to search and filter its tasks."
-        : "Open a project for its details and members, or go straight to its boards or task list.";
+    var browse = Context.Request.Query["browse"].ToString();
+    var normalList = browse is not ("boards" or "tasks" or "board-archive");
+    ViewData["ShellWorkspaceId"] = workspaceId;
+    ViewData["Title"] = browse switch
+    {
+        "board-archive" => "Archived boards by project",
+        "boards" => "Boards by project",
+        "tasks" => "Tasks by project",
+        _ => workspaceId.HasValue ? $"Projects in {workspaceName}" : "My Projects"
+    };
+    var destination = browse switch
+    {
+        "board-archive" => "Archived boards",
+        "boards" => "Open boards",
+        "tasks" => "All tasks",
+        _ => "Open"
+    };
+    var archiveTabs = (Url.Action("MyProjects", new { workspaceId })!, Url.Action("ArchivedProjects", new { workspaceId })!, false);
 }
 
-<header class="section-banner mb-4">
-    <partial name="_GlassOrnaments" />
+<header class="app-page-heading">
     <div>
-        <h1 class="h2 mb-1">@ViewData["Title"]</h1>
-        <p class="text-muted mb-0">@description</p>
+        <h1>@ViewData["Title"]</h1>
+        <p>@(normalList ? "Every project you can access across your workspaces." : "Choose a project to continue.")</p>
     </div>
-    <div class="section-actions">
-        @if (browseArchivedBoards)
-        {
-            <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="boards" class="btn btn-outline-primary">Back to boards</a>
-        }
-        else if (!browseBoards && !browseTasks)
-        {
-            <a asp-action="ArchivedProjects" asp-route-workspaceId="@workspaceId" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
-            </a>
-        }
-        @if (workspaceId.HasValue)
-        {
-            <a asp-controller="Workspace" asp-action="Details" asp-route-id="@workspaceId" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> @workspaceName
-            </a>
-        }
-    </div>
+    @if (workspaceId.HasValue)
+    {
+        <a asp-controller="Workspace" asp-action="Details" asp-route-id="@workspaceId" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> @workspaceName
+        </a>
+    }
+    @if (browse == "board-archive")
+    {
+        <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="boards" class="btn btn-outline-secondary">Back to boards</a>
+    }
 </header>
 
-@if (Model.Count == 0)
-{
-    <div class="card border-0 shadow-sm">
-        <div class="card-body text-center py-5">
-            <h2 class="h4">No projects yet</h2>
-            <p class="text-muted">
-                @(browseArchivedBoards
-                    ? "Board archives are available under active projects you can open."
-                    : "Open a team to create a project, or ask a project manager to add you.")
-            </p>
-            @if (!browseArchivedBoards)
-            {
-                <a asp-controller="Workspace" asp-action="Index" class="btn btn-primary">Go to My Workspaces</a>
-            }
-        </div>
-    </div>
-}
-else
-{
-    <div class="row g-3">
-        @foreach (var project in Model)
+<div data-filter-list>
+    <div class="app-list-toolbar">
+        <partial name="_ProjectListFilters" />
+        @if (normalList)
         {
-            <div class="col-12 col-md-6 col-xl-4">
-                <article class="card glass-card project-preview h-100">
-                    <div class="card-body d-flex flex-column gap-3">
-                        <div>
-                            <h2 class="h5 mb-2">@project.Name</h2>
-                            <p class="text-muted small mb-0">@project.WorkspaceName <span aria-hidden="true">›</span> @project.TeamName</p>
-                        </div>
-                        @if (!browseArchivedBoards)
-                        {
-                            <dl class="project-meta">
-                                <div><dt>Status</dt><dd>@project.Status</dd></div>
-                                <div><dt>Your role</dt><dd>@(project.CurrentUserRole?.ToString() ?? "Workspace admin")</dd></div>
-                            </dl>
-                        }
-                        <div class="d-flex flex-wrap gap-2 mt-auto">
-                            @if (browseArchivedBoards)
-                            {
-                                <a asp-controller="Board" asp-action="Archived" asp-route-projectId="@project.Id" asp-route-teamId="@project.TeamId" class="btn btn-primary">
-                                    <i class="bi bi-archive" aria-hidden="true"></i> Archived boards
-                                </a>
-                            }
-                            else if (browseTasks)
-                            {
-                                <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-primary">All tasks</a>
-                            }
-                            else
-                            {
-                                @if (!browseBoards)
-                                {
-                                    <a asp-action="Details" asp-route-id="@project.Id" class="btn btn-outline-primary">Open project</a>
-                                    <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-outline-secondary">All tasks</a>
-                                }
-                                <a asp-controller="Board" asp-action="Index" asp-route-projectId="@project.Id"
-                                   asp-route-teamId="@project.TeamId" class="btn btn-primary">Open boards</a>
-                            }
-                        </div>
-                    </div>
-                </article>
-            </div>
+            <partial name="_AppArchiveTabs" model="archiveTabs" />
         }
     </div>
-}
+    <div class="table-responsive app-project-table" tabindex="0" role="region" aria-label="@ViewData["Title"]">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th scope="col">Project</th><th scope="col">Team</th><th scope="col">Workspace</th>
+                    <th scope="col">My role</th><th scope="col">Status</th><th scope="col">Action</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var project in Model)
+                {
+                    var href = browse switch
+                    {
+                        "board-archive" => Url.Action("Archived", "Board", new { projectId = project.Id, teamId = project.TeamId }),
+                        "boards" => Url.Action("Index", "Board", new { projectId = project.Id, teamId = project.TeamId }),
+                        "tasks" => Url.Action("Index", "TaskList", new { projectId = project.Id }),
+                        _ => Url.Action("Details", "Project", new { id = project.Id })
+                    };
+                    <tr data-filter-item data-status="@project.Status">
+                        <th scope="row">@project.Name</th>
+                        <td>@project.TeamName</td>
+                        <td>@project.WorkspaceName</td>
+                        <td><span class="app-status">@(project.CurrentUserRole?.ToString() ?? "Workspace admin")</span></td>
+                        <td><span class="app-status app-project-status" data-project-status="@project.Status">@(project.Status == ProjectStatus.OnHold ? "On hold" : project.Status.ToString())</span></td>
+                        <td><a class="app-open-link" href="@href" aria-label="@($"{destination} {project.Name}")">@destination <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
+                    </tr>
+                }
+                <tr data-filter-empty hidden="@(Model.Count > 0)"><td colspan="6" class="text-center text-muted">@(Model.Count == 0 ? "No projects here yet." : "No projects match these filters.")</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>

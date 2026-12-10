@@ -1,19 +1,18 @@
 ﻿@model TaskFlow.Web.Models.ArchivedWorkspaceListViewModel
 @{
-    ViewData["Title"] = "Archived Workspaces";
+    ViewData["Title"] = "My Workspaces";
+    var archiveTabs = (Url.Action("Index")!, Url.Action("Archived")!, true);
 }
 
-@await Component.InvokeAsync("Breadcrumbs", new { current = "Archived workspaces" })
-<header class="section-banner mb-4">
-    <partial name="_GlassOrnaments" />
+<header class="app-page-heading">
     <div>
-        <h1 class="h2 mb-1">Archived workspaces</h1>
+        <h1>My Workspaces</h1>
         <p class="text-muted mb-0">
             Workspace owners can restore a workspace here to make its teams and projects visible again.
         </p>
     </div>
-    <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Active workspaces</a>
 </header>
+<partial name="_AppArchiveTabs" model="archiveTabs" />
 
 @if (TempData["Success"] is not null)
 {
@@ -45,8 +44,8 @@ else
     <div class="row g-4">
         @foreach (var workspace in Model.Workspaces)
         {
-            <div class="col-12 col-md-6 col-lg-4">
-                <div class="card glass-card h-100">
+            <div class="col-12 col-xl-6">
+                <div class="card glass-card app-workspace-card h-100">
                     <div class="card-body d-flex flex-column">
                         <h2 class="h5 card-title">@workspace.Name</h2>
                         <p class="card-text text-muted flex-grow-1">
@@ -57,7 +56,7 @@ else
                             <p class="small text-muted mb-2">Archived @workspace.ArchivedAt.Value.ToString("yyyy-MM-dd") (UTC)</p>
                         }
                         <div class="section-actions justify-content-between mt-auto">
-                            <span class="badge text-bg-secondary">@workspace.Role</span>
+                            <span class="app-status">@workspace.Role</span>
                             @if (workspace.CanRestore)
                             {
                                 <form asp-action="Unarchive" asp-route-id="@workspace.Id" method="post" class="d-inline">

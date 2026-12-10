@@ -1,0 +1,5 @@
+@model (string Active, string Archived, bool IsArchived)
+<nav class="app-archive-tabs" aria-label="Archive view">
+    <a href="@Model.Active" aria-current="@(!Model.IsArchived ? "page" : null)">Active</a>
+    <a href="@Model.Archived" aria-current="@(Model.IsArchived ? "page" : null)">Archived</a>
+</nav>

@@ -1,0 +1,181 @@
+@model TaskFlow.Data.Entities.ApplicationUser
+@inject TaskFlow.Services.Workspaces.IWorkspaceService Workspaces
+@inject TaskFlow.Services.Projects.IProjectService Projects
+@inject TaskFlow.Services.Boards.IBoardService Boards
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var setup = Context.Request.Query["setup"].ToString();
+    var section = controller switch
+    {
+        "Dashboard" when Context.Request.Query["myBoards"] == "1" => "My Boards",
+        "Dashboard" when Context.Request.Query.ContainsKey("workQuery") => "Search",
+        "Dashboard" => setup.Length > 0 ? "Get started" : "Home",
+        "Workspace" or "Team" => "Workspaces",
+        "Project" => "Projects",
+        "Board" => "Boards",
+        "Task" or "TaskList" => "Tasks",
+        "Notification" => "Notifications",
+        _ => ViewData["Title"]?.ToString()
+    };
+    var workspaces = await Workspaces.GetUserWorkspacesAsync(Model.Id);
+    var projects = await Projects.GetMyProjectsAsync(Model.Id);
+    var currentProjectId = ViewData["ShellProjectId"] as Guid?;
+    var workspaceId = ViewData["ShellWorkspaceId"] as Guid?
+        ?? projects.FirstOrDefault(project => project.Id == currentProjectId)?.WorkspaceId;
+    var currentWorkspace = workspaces.FirstOrDefault(workspace => workspace.Id == workspaceId);
+    var boardLinks = new List<(Guid Id, string Name, Guid ProjectId)>();
+    foreach (var project in projects.Where(project => workspaceId is null || project.WorkspaceId == workspaceId)
+        .OrderByDescending(project => project.Id == currentProjectId).Take(5))
+    {
+        var boards = await Boards.GetBoardsAsync(project.Id, project.TeamId, Model.Id);
+        boardLinks.AddRange(boards.Take(5 - boardLinks.Count).Select(board => (board.Id, board.Name, project.Id)));
+        if (boardLinks.Count == 5)
+        {
+            break;
+        }
+    }
+    var accountName = $"{Model.FirstName} {Model.LastName}".Trim();
+    var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : null;
+}
+
+<header class="app-toolbar">
+    <button class="app-icon-button app-menu-toggle" type="button" data-bs-toggle="offcanvas"
+            data-bs-target="#app-sidebar" aria-label="Open sidebar" aria-controls="app-sidebar">
+        <i class="bi bi-list" aria-hidden="true"></i>
+    </button>
+    <button class="app-icon-button app-desktop-toggle" type="button" data-app-sidebar-toggle aria-controls="app-sidebar"
+            aria-expanded="true" aria-label="Collapse sidebar">
+        <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+    </button>
+    <nav class="app-toolbar-trail" aria-label="Application location">
+        <a asp-controller="Dashboard" asp-action="Index">TaskFlow</a>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <strong aria-current="location">@(section)</strong>
+    </nav>
+    <div class="app-toolbar-actions">
+        <button class="app-search-trigger" type="button" data-bs-toggle="modal" data-bs-target="#app-search"
+                aria-label="Search your work" aria-keyshortcuts="Control+k Meta+k">
+            <i class="bi bi-search" aria-hidden="true"></i><span>Search your work</span><kbd>Ctrl K</kbd>
+        </button>
+        <div class="app-bell">@await Component.InvokeAsync("NotificationBadge")</div>
+        <button class="btn btn-primary app-create-trigger" type="button" data-bs-toggle="modal" data-bs-target="#app-create">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> <span>Create</span>
+        </button>
+    </div>
+</header>
+
+<aside id="app-sidebar" class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" aria-label="Application sidebar">
+    <div class="app-side-heading">
+        <a class="app-side-brand" asp-controller="Dashboard" asp-action="Index" aria-label="TaskFlow Home">
+            <partial name="_TaskFlowBrand" />
+        </a>
+        <button type="button" class="app-side-dismiss" data-bs-dismiss="offcanvas" data-bs-target="#app-sidebar" aria-label="Close sidebar">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="app-side-scroll">
+        <details class="app-workspace-picker">
+            <summary>
+                <span><small>Workspace</small><strong>@(currentWorkspace?.Name ?? "Choose a workspace")</strong></span>
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </summary>
+            <div class="app-workspace-options">
+                @foreach (var workspace in workspaces)
+                {
+                    <a asp-controller="Workspace" asp-action="Details" asp-route-id="@workspace.Id">@workspace.Name</a>
+                }
+                @if (workspaces.Count == 0)
+                {
+                    <a asp-controller="Workspace" asp-action="Create">Create a workspace</a>
+                }
+            </div>
+        </details>
+        <nav class="app-side-links" aria-label="Your work">
+            <a asp-controller="Dashboard" asp-action="Index" aria-current="@(section == "Home" ? "page" : null)">
+                <i class="bi bi-house-door" aria-hidden="true"></i><span>Home</span></a>
+            <a asp-controller="Workspace" asp-action="Index" aria-current="@(section == "Workspaces" ? "page" : null)">
+                <i class="bi bi-grid-1x2" aria-hidden="true"></i><span>My Workspaces</span></a>
+            <a asp-controller="Project" asp-action="MyProjects" aria-current="@(section == "Projects" ? "page" : null)">
+                <i class="bi bi-folder2" aria-hidden="true"></i><span>My Projects</span></a>
+        </nav>
+        <nav class="app-side-links app-side-boards" aria-label="My boards">
+            <h2>@(currentWorkspace is null ? "Board shortcuts" : "Boards in this workspace")</h2>
+            @foreach (var board in boardLinks)
+            {
+                var currentBoard = controller == "Board" && ViewContext.RouteData.Values["id"]?.ToString() == board.Id.ToString();
+                <a asp-controller="Board" asp-action="Details" asp-route-id="@board.Id" asp-route-projectId="@board.ProjectId"
+                   aria-current="@(currentBoard ? "page" : null)">
+                    <i class="bi bi-kanban" aria-hidden="true"></i><span>@board.Name</span></a>
+            }
+            <a asp-controller="Dashboard" asp-action="Index" asp-route-myBoards="1" aria-current="@(section == "My Boards" ? "page" : null)">
+                <i class="bi bi-grid" aria-hidden="true"></i><span>My Boards</span></a>
+        </nav>
+    </div>
+    <div class="app-side-account">
+        <div class="dropdown dropup">
+            <button type="button" class="app-account-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                <span class="app-account-avatar">
+                    @if (!string.IsNullOrWhiteSpace(Model.ProfilePictureUrl) && Url.IsLocalUrl(Model.ProfilePictureUrl))
+                    {
+                        <img src="@Url.Content(Model.ProfilePictureUrl)" alt="" />
+                    }
+                    else if (initial is not null)
+                    {
+                        @initial
+                    }
+                    else
+                    {
+                        <i class="bi bi-person" aria-hidden="true"></i>
+                    }
+                </span>
+                <span>@(accountName.Length > 0 ? accountName : "My account")</span>
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" asp-controller="Home" asp-action="Index">Product page</a></li>
+                <li><form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="dropdown-item">Log out</button>
+                </form></li>
+            </ul>
+        </div>
+    </div>
+</aside>
+
+<div class="modal fade app-dialog" id="app-create" tabindex="-1" aria-labelledby="app-create-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title" id="app-create-title">Create something</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body app-create-options">
+                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="task" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Task</strong><small>Choose a board and column</small></a>
+                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="board" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Board</strong><small>Choose a project</small></a>
+                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="project" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Project</strong><small>Choose a team</small></a>
+                <a asp-controller="Workspace" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Workspace</strong></a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade app-dialog" id="app-search" tabindex="-1" aria-labelledby="app-search-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title" id="app-search-title">Search your work</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <form asp-controller="Dashboard" asp-action="Index" method="get">
+                    <label class="form-label" for="app-search-query">Workspaces, teams, projects, boards and tasks</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input id="app-search-query" class="form-control w-auto flex-grow-1" type="search" name="workQuery"
+                               value="@Context.Request.Query["workQuery"]" placeholder="Search your work" maxlength="150" required />
+                        <button class="btn btn-primary" type="submit">Search</button>
+                    </div>
+                    <label class="app-work-search-option mt-2">
+                        <input class="form-check-input" type="checkbox" name="includeArchived" value="1"
+                               checked="@(Context.Request.Query["includeArchived"] == "1")" />
+                        Include archived
+                    </label>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

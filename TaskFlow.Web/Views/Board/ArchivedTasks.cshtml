@@ -3,28 +3,23 @@
 @{
     ViewData["Title"] = "Archived Tasks";
 
+    ViewData["ShellProjectId"] = Model.ProjectId;
+    var archiveTabs = (Url.Action("Details", new { id = Model.BoardId, Model.ProjectId })!, Url.Action("ArchivedTasks", new { boardId = Model.BoardId })!, true);
     var scope = string.IsNullOrWhiteSpace(Model.ColumnName)
         ? Model.BoardName
         : $"{Model.ColumnName} · {Model.BoardName}";
 }
 
-<div class="container-fluid py-4">
+<div>
 
-    @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, boardId = Model.BoardId, boardName = Model.BoardName })
-
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <header class="app-page-heading">
         <div>
-            <a asp-controller="Board"
-               asp-action="Details"
-               asp-route-id="@Model.BoardId"
-               class="text-decoration-none">
-                &larr; Back to @Model.BoardName
-            </a>
-
-            <h2 class="fw-bold mt-2 mb-1">Archived Tasks</h2>
-            <p class="text-muted mb-0">@scope</p>
+            <h1>Archived tasks</h1>
+            <p>@scope</p>
         </div>
-    </div>
+    </header>
+
+    <partial name="_AppArchiveTabs" model="archiveTabs" />
 
     @if (TempData["SuccessMessage"] is not null)
     {

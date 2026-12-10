@@ -1,49 +1,55 @@
 @model TaskFlow.Web.Models.LoginViewModel
 @{
+    Layout = "_AccountLayout";
     ViewData["Title"] = "Log in";
 }
 
-<div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-5">
-        <div class="card auth-card shadow-sm">
-            <div class="card-body p-4 p-md-5">
-                <h1 class="h3 mb-2 text-center">Log in</h1>
-                <p class="text-center text-body-secondary mb-4">Use the email and password you signed up with.</p>
-                <form asp-action="Login" method="post">
-                    <input asp-for="ReturnUrl" type="hidden" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
-
-                    <div class="mb-3">
-                        <label asp-for="Email" class="form-label"></label>
-                        <input asp-for="Email" class="form-control" autocomplete="email" autocapitalize="none" spellcheck="false" />
-                        <span asp-validation-for="Email" class="text-danger"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label"></label>
-                        <div class="input-group">
-                            <input asp-for="Password" class="form-control" autocomplete="current-password" />
-                            <button class="btn btn-outline-secondary" type="button" data-toggle-password="Password">Show</button>
-                        </div>
-                        <span asp-validation-for="Password" class="text-danger"></span>
-                    </div>
-
-                    <div class="form-check mb-4">
-                        <input asp-for="RememberMe" class="form-check-input" />
-                        <label asp-for="RememberMe" class="form-check-label"></label>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary w-100">Log in</button>
-                </form>
-
-                <p class="text-center mt-4 mb-0">
-                    Need an account?
-                    <a asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl">Register</a>
-                </p>
-            </div>
-        </div>
-    </div>
+<div class="account-form-heading">
+    <span class="account-form-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <rect x="3" y="10" width="18" height="12" rx="2" />
+            <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+            <circle cx="12" cy="16" r="1" />
+        </svg>
+    </span>
+    <h1>Log in</h1>
+    <p>Use the email and password you signed up with.</p>
 </div>
+
+<form asp-action="Login" method="post" class="account-form">
+    <input type="hidden" name="ReturnUrl" value="@(Model.ReturnUrl ?? Url.Action("Index", "Dashboard", new { setup = "welcome" }))" />
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+    <div class="account-field">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" autocomplete="email" autocapitalize="none"
+               spellcheck="false" placeholder="you@company.com" />
+        <span asp-validation-for="Email" class="text-danger"></span>
+    </div>
+
+    <div class="account-field">
+        <label asp-for="Password" class="form-label"></label>
+        <div class="account-password">
+            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+            <button class="btn account-password-toggle" type="button" data-toggle-password="Password" aria-controls="Password">
+                <i class="bi bi-eye" aria-hidden="true"></i><span data-password-toggle-label>Show</span>
+            </button>
+        </div>
+        <span asp-validation-for="Password" class="text-danger"></span>
+    </div>
+
+    <div class="form-check">
+        <input asp-for="RememberMe" class="form-check-input" />
+        <label asp-for="RememberMe" class="form-check-label"></label>
+    </div>
+
+    <button type="submit" class="btn btn-primary account-submit">
+        Log in <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+    </button>
+</form>
+
+<p class="account-switch">Need an account? <a asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl">Register</a></p>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

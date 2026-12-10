@@ -2,6 +2,43 @@
     align-content: start;
 }
 
+.board-lanes {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(15.5rem, 100%), 1fr));
+    grid-auto-columns: auto;
+    max-width: 100%;
+    overflow: visible;
+    padding: 0;
+    background: transparent;
+}
+
+.board-lane[data-stage] {
+    width: auto;
+    min-width: 0;
+    padding: .85rem;
+    border: 1px solid #d9c9b1;
+    border-top: 3px solid var(--stage);
+    background: var(--paper);
+    color: var(--ink);
+}
+.board-lane[data-stage="todo"] { --stage: #8c9bb8; }
+.board-lane[data-stage="progress"] { --stage: #e79a86; }
+.board-lane[data-stage="done"] { --stage: #88b29c; }
+.board-lane[data-stage].target { box-shadow: inset 0 0 0 2px var(--stage); }
+.board-lane .lane-heading h2, .board-lane .list-actions-trigger, .board-lane .quick-add-trigger { color: var(--ink); }
+.board-lane .lane-empty, .board-lane .kanban-count { color: var(--muted); }
+.board-lane .list-actions-trigger:hover { background: var(--interaction-hover); }
+
+.board-lane[data-stage] .kanban-card {
+    border-inline-start: 6px solid var(--stage);
+    background: color-mix(in srgb, var(--stage) 16%, var(--paper));
+}
+.board-lane[data-stage] .kanban-card:is(:hover, :focus-within) {
+    border-inline-start-color: var(--stage);
+    background: color-mix(in srgb, var(--stage) 23%, var(--paper));
+}
+.kanban-touch-grip { display: none; }
+
 .kanban-dropzone:has(> .kanban-card) > .kanban-empty,
 .kanban-dropzone:has(> .marker) > .kanban-empty {
     display: none;
@@ -21,13 +58,8 @@
     cursor: progress;
 }
 
-.kanban-card:focus-within,
-.kanban-card:hover {
-    background-color: color-mix(in srgb, var(--stage) 24%, var(--cream));
-}
-
 .kanban-column-description {
-    color: #d9dfeb;
+    color: var(--muted);
 }
 
 .kanban-column-tools .form-control {
@@ -35,7 +67,7 @@
 }
 
 .kanban-column-tools summary {
-    color: var(--cream);
+    color: var(--ink);
 }
 
 .kanban-column-tools summary:hover {
@@ -62,4 +94,19 @@
     .kanban-card {
         transition: background-color .18s ease, border-color .18s ease;
     }
+}
+
+@media (pointer: coarse) {
+    .kanban-ready:not([aria-busy]) .kanban-card { touch-action: pan-y; }
+    .kanban-ready .kanban-touch-grip {
+        float: inline-start;
+        display: inline-grid;
+        place-items: center;
+        width: 1.75rem;
+        min-height: 2.5rem;
+        margin: -.2rem .3rem 0 -.45rem;
+        touch-action: none;
+        color: #4d5c72;
+    }
+    .kanban-ready .task-quick-edit-trigger { opacity: 1; }
 }

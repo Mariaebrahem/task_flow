@@ -1,0 +1,232 @@
+@using System.Security.Claims
+@using TaskFlow.Data.Enums
+@using TaskFlow.Services.Teams
+@using TaskFlow.Services.Workspaces
+@inject IWorkspaceService Workspaces
+@inject ITeamService Teams
+@inject TaskFlow.Services.Projects.IProjectService Projects
+@inject TaskFlow.Services.Boards.IBoardService Boards
+@inject TaskFlow.Services.Tasks.ITaskService Tasks
+@{
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    var mode = Context.Request.Query["setup"].ToString();
+    var welcome = mode == "welcome";
+    var workspaces = await Workspaces.GetUserWorkspacesAsync(userId);
+    Guid.TryParse(Context.Request.Query["workspaceId"], out var workspaceId);
+    Guid.TryParse(Context.Request.Query["teamId"], out var teamId);
+    Guid.TryParse(Context.Request.Query["projectId"], out var projectId);
+    Guid.TryParse(Context.Request.Query["boardId"], out var boardId);
+
+    var workspace = workspaces.FirstOrDefault(item => item.Id == workspaceId);
+    var teams = workspace is null
+        ? []
+        : await Teams.GetTeamsAsync(workspace.Id, userId);
+    var team = teams.FirstOrDefault(item => item.Id == teamId);
+    var projects = workspace is null || mode == "project"
+        ? []
+        : await Projects.GetMyProjectsAsync(userId, workspace.Id);
+    var project = projects.FirstOrDefault(item => item.Id == projectId && (!welcome || item.TeamId == team?.Id));
+    var boards = mode == "task" && project is not null
+        ? await Boards.GetBoardsAsync(project.Id, project.TeamId, userId)
+        : [];
+    var board = boards.Any(item => item.Id == boardId)
+        ? await Boards.GetBoardAsync(boardId, project!.Id, userId)
+        : null;
+    var canCreateTeam = workspace is not null && WorkspaceManagementRules.CanEdit(workspace.Role);
+    var canCreateProject = team is not null && TeamManagementRules.CanEdit(workspace!.Role, team.CurrentUserRole);
+    var canCreateBoard = project is not null && (welcome || mode == "board")
+        && await Boards.CanManageProjectBoardsAsync(project.Id, userId);
+    var columns = new List<TaskFlow.Services.Boards.Models.BoardColumnItem>();
+    if (board is not null)
+    {
+        foreach (var column in board.Columns.OrderBy(item => item.Position))
+        {
+            if (await Tasks.CanCreateTasksAsync(column.Id, userId))
+            {
+                columns.Add(column);
+            }
+        }
+    }
+
+    var step = workspace is null ? 0 : team is null ? 1 : project is null ? 2 : 3;
+    string? Choose(Guid? workspaceId, Guid? teamId = null, Guid? projectId = null, Guid? boardId = null)
+        => Url.Action("Index", "Dashboard", new { setup = mode, workspaceId, teamId, projectId, boardId });
+}
+
+@if (welcome)
+{
+    var cards = new[]
+    {
+        (Name: "Create workspace", Hint: "Name your shared home", Placeholder: "Workspace name", Controller: "Workspace", Value: workspace?.Name),
+        (Name: "Create team", Hint: "Bring a group together", Placeholder: "Team name", Controller: "Team", Value: team?.Name),
+        (Name: "Create project", Hint: "Set a clear outcome", Placeholder: "Project name", Controller: "Project", Value: project?.Name),
+        (Name: "Create board", Hint: "Visualize the workflow", Placeholder: "Board name", Controller: "Board", Value: (string?)null)
+    };
+    <section class="setup-welcome" aria-labelledby="setup-heading">
+        <a class="app-side-brand setup-brand" asp-controller="Dashboard" asp-action="Index" aria-label="TaskFlow Home">
+            <partial name="_TaskFlowBrand" />
+        </a>
+        <p class="setup-eyebrow">Welcome to TaskFlow</p>
+        <h1 id="setup-heading">Four small steps to your first board.</h1>
+        <div class="setup-steps">
+            @for (var index = 0; index < cards.Length; index++)
+            {
+                var card = cards[index];
+                var mayCreate = index == step && (index switch { 1 => canCreateTeam, 2 => canCreateProject, 3 => canCreateBoard, _ => true });
+                var resetUrl = index switch
+                {
+                    1 => Choose(workspace?.Id),
+                    2 => Choose(workspace?.Id, team?.Id),
+                    _ => Choose(null)
+                };
+                <section class="setup-step" aria-current="@(index == step ? "step" : null)">
+                    <small class="setup-step-number">@((index + 1).ToString("D2"))</small>
+                    <h2>@card.Name</h2>
+                    <p>@card.Hint</p>
+                    @if (card.Value is not null)
+                    {
+                        <div class="setup-step-value"><i class="bi bi-check-circle" aria-hidden="true"></i> @card.Value</div>
+                        <a class="setup-step-change" href="@resetUrl">Change</a>
+                    }
+                    else if (mayCreate)
+                    {
+                        <form asp-controller="@card.Controller" asp-action="Create"
+                              asp-route-workspaceId="@(index is 1 or 2 ? workspace?.Id : null)" asp-route-teamId="@(index >= 2 ? team?.Id : null)"
+                              asp-route-projectId="@(index == 3 ? project?.Id : null)" asp-route-setup="welcome"
+                              method="post" data-setup-submit="@card.Controller">
+                            <label class="visually-hidden" for="setup-name-@index">@card.Placeholder</label>
+                            <input id="setup-name-@index" name="Name" placeholder="@card.Placeholder" maxlength="@(index == 2 ? 200 : 150)" required />
+                            <button class="btn btn-primary" type="submit">@(index == 3 ? "Finish setup" : "Continue") <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
+                        </form>
+                    }
+                    else if (index == step)
+                    {
+                        <p>You need permission to create here. Choose a different @(index == 1 ? "workspace" : index == 2 ? "team" : "project").</p>
+                    }
+                </section>
+            }
+        </div>
+        @{
+            var existing = step switch
+            {
+                0 => workspaces.Select(item => (item.Name, Link: Choose(item.Id))),
+                1 => teams.Select(item => (item.Name, Link: Choose(workspace!.Id, item.Id))),
+                2 => projects.Where(item => item.TeamId == team?.Id).Select(item => (item.Name, Link: Choose(workspace!.Id, team!.Id, item.Id))),
+                _ => Enumerable.Empty<(string Name, string? Link)>()
+            };
+        }
+        @if (existing.Any())
+        {
+            <details class="setup-existing"><summary>Use an existing @(step == 0 ? "workspace" : step == 1 ? "team" : "project")</summary>
+                @foreach (var item in existing)
+                {
+                    <a href="@item.Link">@item.Name <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                }
+            </details>
+        }
+        <nav class="setup-destinations" aria-label="Open your existing work">
+            <a asp-controller="Dashboard" asp-action="Index">Home</a>
+            <a asp-controller="Workspace" asp-action="Index">Workspaces</a>
+            <a asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a>
+            <a asp-controller="Project" asp-action="MyProjects">Projects</a>
+            <a asp-controller="Dashboard" asp-action="Index" asp-route-myBoards="1">Boards</a>
+        </nav>
+    </section>
+}
+else
+{
+    <header class="app-page-heading">
+        <div>
+            <h1>Create a @mode</h1>
+            <p>@(mode == "project" ? "Choose a workspace and team." : mode == "board" ? "Choose the project for this board." : "Choose the board and column for this task.")</p>
+        </div>
+    </header>
+    <div class="setup-picker card">
+        @if (workspace is null)
+        {
+            <h2>Choose a workspace</h2>
+            @foreach (var item in workspaces)
+            {
+                <a class="app-search-result" href="@Choose(item.Id)">@item.Name <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            }
+            @if (workspaces.Count == 0)
+            {
+                <a class="btn btn-primary align-self-start" asp-controller="Dashboard" asp-action="Index" asp-route-setup="welcome">Set up your first workspace</a>
+            }
+        }
+        else
+        {
+            <a href="@Choose(null)">Change workspace <span class="text-muted">· @workspace.Name</span></a>
+            @if (mode == "project")
+            {
+                <h2>Choose a team</h2>
+                var eligibleTeams = teams.Where(item => TeamManagementRules.CanEdit(workspace.Role, item.CurrentUserRole)).ToList();
+                @foreach (var item in eligibleTeams)
+                {
+                    <a class="app-search-result" asp-controller="Project" asp-action="Create" asp-route-workspaceId="@workspace.Id" asp-route-teamId="@item.Id">@item.Name <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                }
+                @if (eligibleTeams.Count == 0)
+                {
+                    <p class="text-muted">No team here that you can create a project in.</p>
+                    @if (canCreateTeam)
+                    {
+                        <a asp-controller="Team" asp-action="Create" asp-route-workspaceId="@workspace.Id">Create a team</a>
+                    }
+                }
+            }
+            else if (project is null)
+            {
+                <h2>Choose a project</h2>
+                @foreach (var item in projects)
+                {
+                    <a class="app-search-result" href="@Choose(workspace.Id, projectId: item.Id)">@item.Name <small>@item.TeamName</small></a>
+                }
+                @if (projects.Count == 0)
+                {
+                    <a href="@Url.Action("Index", "Dashboard", new { setup = "project", workspaceId = workspace.Id })">Create a project first</a>
+                }
+            }
+            else
+            {
+                <a href="@Choose(workspace.Id)">Change project <span class="text-muted">· @project.Name</span></a>
+                @if (mode == "board")
+                {
+                    @if (canCreateBoard)
+                    {
+                        <a class="btn btn-primary align-self-start" asp-controller="Board" asp-action="Create" asp-route-projectId="@project.Id" asp-route-teamId="@project.TeamId">Create board</a>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">You need permission to create a board in this project.</p>
+                    }
+                }
+                else if (board is null)
+                {
+                    <h2>Choose a board</h2>
+                    @foreach (var item in boards)
+                    {
+                        <a class="app-search-result" href="@Choose(workspace.Id, projectId: project.Id, boardId: item.Id)">@item.Name <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                    }
+                    @if (boards.Count == 0)
+                    {
+                        <p class="text-muted mb-0">This project has no boards.</p>
+                    }
+                }
+                else
+                {
+                    <a href="@Choose(workspace.Id, projectId: project.Id)">Change board <span class="text-muted">· @board.Name</span></a>
+                    <h2>Choose a column</h2>
+                    @foreach (var column in columns)
+                    {
+                        <a class="app-search-result" asp-controller="Task" asp-action="Create" asp-route-boardColumnId="@column.Id">@column.Name <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                    }
+                    @if (columns.Count == 0)
+                    {
+                        <p class="text-muted mb-0">There are no columns you can add tasks to on this board.</p>
+                        <a asp-controller="Board" asp-action="Details" asp-route-id="@board.Id">Open board</a>
+                    }
+                }
+            }
+        }
+    </div>
+}

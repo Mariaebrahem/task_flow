@@ -34,17 +34,19 @@
     const onBoard = hash === '#board';
     const onWorkflow = hash === '#workflow';
     const onWorkMap = hash === '#work-map';
+    const onPricing = hash === '#pricing';
     document.querySelector('#hero').hidden = onBoard;
     document.querySelector('#workflow').hidden = onBoard;
     document.querySelector('#work-map').hidden = onBoard;
+    document.querySelector('#pricing').hidden = onBoard;
     board.hidden = !onBoard;
     document.body.classList.toggle('sample-open', onBoard);
     document.title = (onBoard ? 'Sample board' : 'Home') + ' · TaskFlow';
-    document.querySelectorAll('header nav a').forEach(link => {
-      if (link.pathname === location.pathname && link.hash === hash) link.setAttribute('aria-current', onWorkflow || onWorkMap ? 'location' : 'page');
+    document.querySelectorAll('.nav-segments a').forEach(link => {
+      if (link.pathname === location.pathname && link.hash === hash) link.setAttribute('aria-current', onWorkflow || onWorkMap || onPricing ? 'location' : 'page');
       else link.removeAttribute('aria-current');
     });
-    const activeSection = onWorkflow || onWorkMap ? document.querySelector(hash) : null;
+    const activeSection = onWorkflow || onWorkMap || onPricing ? document.querySelector(hash) : null;
     const activeTitle = activeSection ? activeSection.querySelector('h2') : document.querySelector(onBoard ? '#board-title' : '#home-title');
     if (activeSection) {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

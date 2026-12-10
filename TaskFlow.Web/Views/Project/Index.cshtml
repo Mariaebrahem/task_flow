@@ -1,6 +1,8 @@
 @model TaskFlow.Web.Models.ProjectListViewModel
 @{
     ViewData["Title"] = "Projects";
+    ViewData["ShellWorkspaceId"] = Model.WorkspaceId;
+    var archiveTabs = (Url.Action("Index", new { Model.TeamId, Model.WorkspaceId })!, Url.Action("Archived", new { Model.TeamId, Model.WorkspaceId })!, false);
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { teamId = Model.TeamId, current = "Projects" })
@@ -11,12 +13,10 @@
         <p class="text-muted mb-0">Projects in @Model.TeamName.</p>
     </div>
     <div class="section-actions">
-        <a asp-action="Archived" asp-route-teamId="@Model.TeamId" asp-route-workspaceId="@Model.WorkspaceId" class="archive-entry">
-            <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
-        </a>
         <a asp-action="Create" asp-route-teamId="@Model.TeamId" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-primary">Create project</a>
     </div>
 </header>
+    <partial name="_AppArchiveTabs" model="archiveTabs" />
 
 @if (TempData["Success"] is not null)
 {

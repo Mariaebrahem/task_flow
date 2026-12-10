@@ -1,0 +1,16 @@
+@using TaskFlow.Data.Enums
+<label class="app-list-search">
+    <span class="visually-hidden">Search projects</span>
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input type="search" class="form-control" placeholder="Search projects" data-filter-query />
+</label>
+<label class="app-list-status">
+    <span class="visually-hidden">Filter by status</span>
+    <select class="form-select" data-filter-status>
+        <option value="">All statuses</option>
+        @foreach (var status in Enum.GetValues<ProjectStatus>())
+        {
+            <option value="@status">@(status == ProjectStatus.OnHold ? "On hold" : status.ToString())</option>
+        }
+    </select>
+</label>

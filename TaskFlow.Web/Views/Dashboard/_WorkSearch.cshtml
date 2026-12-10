@@ -1,0 +1,208 @@
+@model bool
+@using System.Security.Claims
+@using TaskFlow.Services.Tasks.Search
+@inject TaskFlow.Services.Workspaces.IWorkspaceService Workspaces
+@inject TaskFlow.Services.Teams.ITeamService Teams
+@inject TaskFlow.Services.Projects.IProjectService Projects
+@inject TaskFlow.Services.Boards.IBoardService Boards
+@inject ITaskSearchService Tasks
+@inject TaskFlow.Services.Tasks.ITaskService TaskArchives
+@{
+    var myBoards = Model;
+    var includeArchived = !myBoards && Context.Request.Query["includeArchived"] == "1";
+    var query = Context.Request.Query["workQuery"].ToString().Trim();
+    query = query[..Math.Min(query.Length, 150)];
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    var workspaceMatches = new List<(string Name, string Context, string? Url)>();
+    var teamMatches = new List<(string Name, string Context, string? Url)>();
+    var projectMatches = new List<(string Name, string Context, string? Url)>();
+    var boardMatches = new List<(string Name, string Context, string? Url)>();
+    var taskMatches = new List<(string Name, string Context, string? Url)>();
+    var moreTasks = new List<(string Project, int Count, string? Url)>();
+    bool Matches(string? value) => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+
+    if (myBoards || query.Length > 0)
+    {
+        var projects = await Projects.GetMyProjectsAsync(userId);
+        if (!myBoards)
+        {
+            foreach (var workspace in await Workspaces.GetUserWorkspacesAsync(userId))
+            {
+                Context.RequestAborted.ThrowIfCancellationRequested();
+                if (Matches(workspace.Name) || Matches(workspace.Description))
+                {
+                    workspaceMatches.Add((workspace.Name, "", Url.Action("Details", "Workspace", new { id = workspace.Id })));
+                }
+
+                foreach (var team in await Teams.GetTeamsAsync(workspace.Id, userId))
+                {
+                    if (Matches(team.Name) || Matches(team.Description))
+                    {
+                        teamMatches.Add((team.Name, workspace.Name, Url.Action("Details", "Team", new { id = team.Id, workspaceId = workspace.Id })));
+                    }
+                }
+                if (includeArchived)
+                {
+                    foreach (var team in await Teams.GetArchivedTeamsAsync(workspace.Id, userId))
+                    {
+                        if (Matches(team.Name) || Matches(team.Description))
+                        {
+                            teamMatches.Add((team.Name, $"Archived · {workspace.Name}", Url.Action("Archived", "Team", new { workspaceId = workspace.Id })));
+                        }
+                    }
+                }
+            }
+        }
+
+        if (includeArchived)
+        {
+            foreach (var workspace in await Workspaces.GetArchivedWorkspacesAsync(userId))
+            {
+                if (Matches(workspace.Name) || Matches(workspace.Description))
+                {
+                    workspaceMatches.Add((workspace.Name, "Archived", Url.Action("Archived", "Workspace")));
+                }
+            }
+            foreach (var project in await Projects.GetMyArchivedProjectsAsync(userId))
+            {
+                if (Matches(project.Name) || Matches(project.Description))
+                {
+                    projectMatches.Add((project.Name, $"Archived · {project.WorkspaceName} · {project.TeamName}", Url.Action("ArchivedProjects", "Project", new { workspaceId = project.WorkspaceId })));
+                }
+            }
+        }
+
+        foreach (var project in projects)
+        {
+            Context.RequestAborted.ThrowIfCancellationRequested();
+            foreach (var board in await Boards.GetBoardsAsync(project.Id, project.TeamId, userId))
+            {
+                if (Matches(board.Name) || Matches(board.Description))
+                {
+                    boardMatches.Add((board.Name, $"{project.WorkspaceName} · {project.Name}", Url.Action("Details", "Board", new { id = board.Id, projectId = project.Id })));
+                }
+                if (includeArchived)
+                {
+                    var archivedTasks = await TaskArchives.GetArchivedTasksAsync(board.Id, null, userId);
+                    foreach (var task in archivedTasks.Where(task => Matches(task.Title)))
+                    {
+                        taskMatches.Add((task.Title, $"Archived · {project.Name} · {board.Name}", Url.Action("ArchivedTasks", "Board", new { boardId = board.Id })));
+                    }
+                }
+            }
+
+            if (myBoards)
+            {
+                continue;
+            }
+            if (Matches(project.Name))
+            {
+                projectMatches.Add((project.Name, $"{project.WorkspaceName} · {project.TeamName}", Url.Action("Details", "Project", new { id = project.Id })));
+            }
+            if (includeArchived)
+            {
+                foreach (var board in await Boards.GetArchivedBoardsAsync(project.Id, userId))
+                {
+                    if (Matches(board.Name) || Matches(board.Description))
+                    {
+                        boardMatches.Add((board.Name, $"Archived · {project.WorkspaceName} · {project.Name}", Url.Action("Archived", "Board", new { projectId = project.Id, teamId = project.TeamId })));
+                    }
+                }
+            }
+
+            var foundTasks = await Tasks.SearchAsync(project.Id, userId, new TaskSearchFilter
+            {
+                Text = query,
+                State = StateFilter.All,
+                Sort = TaskSort.Title
+            });
+            if (foundTasks is null)
+            {
+                continue;
+            }
+            foreach (var task in foundTasks.Rows)
+            {
+                taskMatches.Add((task.Title, $"{project.Name} · {task.BoardName} · {task.ColumnName}", Url.Action("Details", "Task", new { id = task.Id })));
+            }
+            if (foundTasks.TotalCount > foundTasks.Rows.Count)
+            {
+                moreTasks.Add((project.Name, foundTasks.TotalCount, Url.Action("Index", "TaskList", new { projectId = project.Id, text = query, state = StateFilter.All })));
+            }
+        }
+    }
+
+    var groups = new[]
+    {
+        (Title: "Workspaces", Items: workspaceMatches),
+        (Title: "Teams", Items: teamMatches),
+        (Title: "Projects", Items: projectMatches),
+        (Title: "Boards", Items: boardMatches),
+        (Title: "Tasks", Items: taskMatches)
+    };
+}
+
+<header class="app-page-heading">
+    <div>
+        <h1>@(myBoards ? "My Boards" : "Search your work")</h1>
+        <p>@(myBoards ? "Active boards you can open across your projects." : "Search workspaces, teams, projects, boards and tasks you can access.")</p>
+    </div>
+</header>
+
+<form asp-controller="Dashboard" asp-action="Index" method="get" class="app-work-search-form">
+    @if (myBoards)
+    {
+        <input type="hidden" name="myBoards" value="1" />
+    }
+    <label class="visually-hidden" for="work-query">@(myBoards ? "Search boards" : "Search your work")</label>
+    <input class="form-control" type="search" name="workQuery" id="work-query" value="@query" maxlength="150"
+           placeholder="@(myBoards ? "Search boards" : "Search your work")" required="@(!myBoards)" />
+    <button class="btn btn-primary" type="submit">Search</button>
+    @if (myBoards && query.Length > 0)
+    {
+        <a class="btn btn-outline-secondary" asp-controller="Dashboard" asp-action="Index" asp-route-myBoards="1">Clear</a>
+    }
+    @if (!myBoards)
+    {
+        <label class="app-work-search-option">
+            <input class="form-check-input" type="checkbox" name="includeArchived" value="1" checked="@includeArchived" />
+            Include archived
+        </label>
+    }
+</form>
+
+@if (query.Length == 0 && !myBoards)
+{
+    <p>Enter a name or some task text to start searching.</p>
+}
+else if (groups.All(group => group.Items.Count == 0))
+{
+    <p class="app-panel">@(query.Length > 0 ? "No matches found." : "You don’t have any active boards yet.")</p>
+}
+else
+{
+    <div class="app-work-search-results">
+        @foreach (var group in groups.Where(group => group.Items.Count > 0))
+        {
+            <section class="app-panel" aria-label="@group.Title">
+                <header><h2>@group.Title</h2></header>
+                @foreach (var item in group.Items)
+                {
+                    <a class="app-search-result" href="@item.Url">
+                        <strong>@item.Name</strong>
+                        @if (item.Context.Length > 0)
+                        {
+                            <small>@item.Context</small>
+                        }
+                    </a>
+                }
+                @if (group.Title == "Tasks")
+                {
+                    @foreach (var extra in moreTasks)
+                    {
+                        <a class="app-search-result" href="@extra.Url">See all @extra.Count matching tasks in @extra.Project</a>
+                    }
+                }
+            </section>
+        }
+    </div>
+}
