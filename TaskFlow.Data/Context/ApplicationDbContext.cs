@@ -62,6 +62,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<AiChatSession> AiChatSessions => Set<AiChatSession>();
     public DbSet<AiChatMessage> AiChatMessages => Set<AiChatMessage>();
+    public DbSet<PersonalNote> PersonalNotes => Set<PersonalNote>();
     // Fluent API Configurations
     protected override void OnModelCreating(ModelBuilder builder)
     {

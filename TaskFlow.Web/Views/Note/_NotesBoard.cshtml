@@ -1,0 +1,109 @@
+@model TaskFlow.Web.Models.NotesPageViewModel
+@using TaskFlow.Web.Models
+
+<div class="notes-counts"
+     data-active-count="@Model.Board.ActiveCount"
+     data-archived-count="@Model.Board.ArchivedCount"
+     hidden></div>
+
+<script type="application/json" id="notes-categories-data">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Board.Categories))</script>
+
+@if (Model.ShowArchived)
+{
+    <section class="notes-section" aria-labelledby="notes-archived-heading">
+        <h2 class="notes-section-title" id="notes-archived-heading">
+            <i class="bi bi-archive" aria-hidden="true"></i> Archived notes
+        </h2>
+
+        @if (Model.Board.Archived.Count == 0)
+        {
+            <div class="notes-empty">
+                <i class="bi bi-archive notes-empty-icon" aria-hidden="true"></i>
+                @if (Model.IsFiltered)
+                {
+                    <h3>No archived notes match</h3>
+                    <p>Try a different search or category.</p>
+                    <button type="button" class="btn btn-outline-secondary" data-notes-clear-filters>Clear filters</button>
+                }
+                else
+                {
+                    <h3>Nothing archived yet</h3>
+                    <p>Archive a note to keep it out of the way without deleting it.</p>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="notes-grid">
+                @foreach (var note in Model.Board.Archived)
+                {
+                    <partial name="_NoteCard" model="note" />
+                }
+            </div>
+
+            @if (Model.Board.ArchivedCapped)
+            {
+                <p class="notes-cap">Showing the 200 most recently updated archived notes. Use search or a category to narrow the list.</p>
+            }
+        }
+    </section>
+}
+else
+{
+    var hasNotes = Model.Board.Pinned.Count > 0 || Model.Board.Active.Count > 0;
+
+    @if (Model.Board.Pinned.Count > 0)
+    {
+        <section class="notes-section notes-section-pinned" aria-labelledby="notes-pinned-heading">
+            <h2 class="notes-section-title" id="notes-pinned-heading">
+                <i class="bi bi-pin-angle-fill" aria-hidden="true"></i> Pinned
+            </h2>
+            <div class="notes-grid">
+                @foreach (var note in Model.Board.Pinned)
+                {
+                    <partial name="_NoteCard" model="note" />
+                }
+            </div>
+        </section>
+    }
+
+    @if (!hasNotes)
+    {
+        <div class="notes-empty">
+            <i class="bi bi-journal-text notes-empty-icon" aria-hidden="true"></i>
+            @if (Model.IsFiltered)
+            {
+                <h3>No notes match</h3>
+                <p>Try a different search term or category.</p>
+                <button type="button" class="btn btn-outline-secondary" data-notes-clear-filters>Clear filters</button>
+            }
+            else
+            {
+                <h3>Your notes live here</h3>
+                <p>Capture a thought, a checklist or a reminder. Only you can see it.</p>
+                <button type="button" class="btn btn-primary" data-note-new>
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Create your first note
+                </button>
+            }
+        </div>
+    }
+    else if (Model.Board.Active.Count > 0)
+    {
+        <section class="notes-section" aria-labelledby="notes-all-heading">
+            <h2 class="notes-section-title" id="notes-all-heading">
+                <i class="bi bi-journals" aria-hidden="true"></i> All notes
+            </h2>
+            <div class="notes-grid">
+                @foreach (var note in Model.Board.Active)
+                {
+                    <partial name="_NoteCard" model="note" />
+                }
+            </div>
+
+            @if (Model.Board.ActiveCapped)
+            {
+                <p class="notes-cap">Showing the 200 most recently updated notes. Use search or a category to narrow the list.</p>
+            }
+        </section>
+    }
+}

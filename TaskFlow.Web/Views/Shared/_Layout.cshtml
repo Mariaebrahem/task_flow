@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/select-menu.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/product-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/notes.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/landing-navigation.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/assistant-widget.css" asp-append-version="true" />
     @if (appShell)
@@ -70,6 +71,23 @@
                             <li class="nav-item">
                                 <a class="nav-link" asp-controller="Home" asp-action="Index" aria-current="@(onProduct ? "page" : null)">Product</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Note" asp-action="Index">
+                                    <i class="bi bi-journal-text" aria-hidden="true"></i> My notes
+                                </a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <button type="button" class="nav-link dropdown-toggle work-menu-toggle" data-bs-toggle="dropdown" aria-expanded="false">Work <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index">My workspaces</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects">My projects</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards</a></li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
                             <li class="nav-item">
                                 @if (signedIn)
                                 {
@@ -169,6 +187,19 @@
         </main>
     </div>
 
+    @await RenderSectionAsync("Modals", required: false)
+
+    <footer class="site-footer">
+        <a class="footer-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
+            <img src="~/brand/taskflow-logo.png" asp-append-version="true" alt="TaskFlow" width="865" height="167" />
+        </a>
+        <nav aria-label="Footer">
+            <section aria-labelledby="footer-explore">
+                <h2 id="footer-explore">Explore</h2>
+                <a asp-controller="Home" asp-action="Index">Home</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="work-map">Workflow map</a>
+                @if (!signedIn)
+                {
     @if (!accountShell && !appShell)
     {
         <footer class="site-footer">
@@ -192,6 +223,7 @@
                 <section aria-labelledby="footer-tools">
                     <h2 id="footer-tools">Tools</h2>
                     <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                    <a asp-controller="Note" asp-action="Index">My notes</a>
                     <a asp-controller="Notification" asp-action="Index">Notifications</a>
                     <a asp-controller="AiBuilder" asp-action="Index">AI Builder</a>
                 </section>

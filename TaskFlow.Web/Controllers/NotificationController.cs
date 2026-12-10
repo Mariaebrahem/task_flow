@@ -40,6 +40,29 @@ public class NotificationController : Controller
         });
     }
 
+    // GET: /Notification/Open/{id}
+    // Opening a notification marks just that notification as read before
+    // sending the user to the related item.
+    [HttpGet]
+    public async Task<IActionResult> Open(Guid id)
+    {
+        var userId = GetCurrentUserId();
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Challenge();
+        }
+
+        var actionUrl = await _notificationService.OpenAsync(id, userId);
+
+        if (string.IsNullOrWhiteSpace(actionUrl) || !Url.IsLocalUrl(actionUrl))
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        return LocalRedirect(actionUrl);
+    }
+
     // POST: /Notification/MarkRead/{id}
     [HttpPost]
     [ValidateAntiForgeryToken]

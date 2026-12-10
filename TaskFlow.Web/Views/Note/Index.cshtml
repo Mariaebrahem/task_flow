@@ -1,0 +1,160 @@
+@model TaskFlow.Web.Models.NotesPageViewModel
+@using TaskFlow.Services.Notes
+@{
+    ViewData["Title"] = "My Notes";
+}
+
+<div class="notes-page"
+     data-board-url="@Url.Action("Board", "Note")"
+     data-get-url="@Url.Action("Get", "Note")"
+     data-save-url="@Url.Action("Save", "Note")"
+     data-pin-url="@Url.Action("Pin", "Note")"
+     data-archive-url="@Url.Action("Archive", "Note")"
+     data-delete-url="@Url.Action("Delete", "Note")">
+
+    <header class="overview-hero notes-hero">
+        <partial name="_GlassOrnaments" />
+        <div>
+            <h1>My notes</h1>
+            <p>Private notes that only you can see.</p>
+        </div>
+        <div class="section-actions">
+            <button type="button" class="btn btn-primary" id="note-new" data-note-new>
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> New note
+            </button>
+        </div>
+    </header>
+
+    <div id="notes-feedback" class="note-feedback" role="status" aria-live="polite" hidden></div>
+
+    <section class="notes-toolbar" aria-label="Search and filter notes">
+        <div class="notes-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <label class="visually-hidden" for="notes-search">Search notes</label>
+            <input id="notes-search" class="form-control" type="search"
+                   placeholder="Search titles and content" autocomplete="off"
+                   value="@Model.Search" />
+            <button type="button" class="notes-search-clear" id="notes-search-clear"
+                    aria-label="Clear search" hidden>
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="notes-category-filter">
+            <label class="visually-hidden" for="notes-category">Filter by category</label>
+            <select id="notes-category" class="form-select">
+                <option value="">All categories</option>
+                @foreach (var category in Model.Categories)
+                {
+                    <option value="@category" selected="@(string.Equals(category, Model.Category, StringComparison.OrdinalIgnoreCase))">@category</option>
+                }
+            </select>
+        </div>
+
+        <div class="notes-tabs" role="tablist" aria-label="Note state">
+            <button type="button" role="tab" data-notes-tab="active"
+                    aria-selected="@(!Model.ShowArchived ? "true" : "false")">
+                Active <span class="notes-tab-count" data-count-active>@Model.Board.ActiveCount</span>
+            </button>
+            <button type="button" role="tab" data-notes-tab="archived"
+                    aria-selected="@(Model.ShowArchived ? "true" : "false")">
+                Archived <span class="notes-tab-count" data-count-archived>@Model.Board.ArchivedCount</span>
+            </button>
+        </div>
+    </section>
+
+    <div id="notes-board" data-archived="@(Model.ShowArchived ? "true" : "false")" aria-live="polite" aria-busy="false">
+        <partial name="_NotesBoard" model="Model" />
+    </div>
+</div>
+
+<form id="notes-antiforgery" class="d-none" aria-hidden="true">
+    @Html.AntiForgeryToken()
+</form>
+
+@section Modals {
+<div class="modal fade note-editor" id="note-editor" tabindex="-1"
+     aria-labelledby="note-editor-title">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <form id="note-editor-form" autocomplete="off" novalidate>
+                <input type="hidden" id="note-id" value="" />
+
+                <div class="modal-header">
+                    <div class="note-editor-heading">
+                        <h2 class="modal-title h5" id="note-editor-title">New note</h2>
+                        <span class="note-editor-status" id="note-editor-status" data-state="idle" role="status" aria-live="polite">Not saved</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <label class="visually-hidden" for="note-title">Title</label>
+                    <input id="note-title" class="form-control note-title-input"
+                           maxlength="200" placeholder="Note title" />
+
+                    <label class="visually-hidden" for="note-content">Content</label>
+                    <textarea id="note-content" class="form-control note-content-input"
+                              rows="13" maxlength="20000" placeholder="Start writing…"></textarea>
+
+                    <div class="note-editor-meta">
+                        <div class="note-meta-field">
+                            <label class="form-label small" for="note-category">Category</label>
+                            <input id="note-category" class="form-control" maxlength="50"
+                                   list="note-category-list" placeholder="e.g. Ideas" />
+                            <datalist id="note-category-list">
+                                @foreach (var category in Model.Categories)
+                                {
+                                    <option value="@category"></option>
+                                }
+                            </datalist>
+                        </div>
+
+                        <div class="note-meta-field">
+                            <span class="form-label small d-block">Color</span>
+                            <div class="note-color-picker" role="group" aria-label="Note color">
+                                <button type="button" class="note-color-swatch note-color-none"
+                                        data-note-color="" aria-pressed="true"
+                                        aria-label="No color" title="No color">
+                                    <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                                </button>
+                                @foreach (var color in NoteColors.All)
+                                {
+                                    <button type="button" class="note-color-swatch note-color-@color"
+                                            data-note-color="@color" aria-pressed="false"
+                                            aria-label="@color color" title="@color"></button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <label class="note-pin-field">
+                        <input type="checkbox" id="note-pinned" class="form-check-input" />
+                        <span><i class="bi bi-pin-angle" aria-hidden="true"></i> Pin this note</span>
+                    </label>
+                </div>
+
+                <div class="modal-footer note-editor-footer">
+                    <div class="note-editor-secondary">
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="note-delete" hidden>
+                            <i class="bi bi-trash" aria-hidden="true"></i> Delete
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="note-archive" hidden>
+                            <i class="bi bi-archive" aria-hidden="true"></i>
+                            <span id="note-archive-label">Archive</span>
+                        </button>
+                    </div>
+                    <div class="note-editor-primary">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary" id="note-save">Save</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+}
+
+@section Scripts {
+    <script src="~/js/notes.js" asp-append-version="true" defer></script>
+}

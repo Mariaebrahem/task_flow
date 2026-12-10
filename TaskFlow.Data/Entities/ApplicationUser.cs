@@ -84,4 +84,8 @@ public class ApplicationUser : IdentityUser
 
     public ICollection<AiChatSession> AiChatSessions { get; set; }
         = new List<AiChatSession>();
+
+    // Private notes owned by this user.
+    public ICollection<PersonalNote> PersonalNotes { get; set; }
+        = new List<PersonalNote>();
 }

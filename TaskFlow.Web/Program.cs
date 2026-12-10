@@ -20,6 +20,7 @@ using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 using TaskFlow.Services.Dashboard;
 using TaskFlow.Services.Notifications;
+using TaskFlow.Services.Notes;
 using TaskFlow.Web.Hubs;
 using TaskFlow.Web.Notifications;
 
@@ -51,6 +52,9 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
             builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
             builder.Services.AddScoped<INotificationService, NotificationService>();
+            builder.Services.AddScoped<INoteService, NoteService>();
+            builder.Services.AddScoped<INotificationReminderService, NotificationReminderService>();
+            builder.Services.AddHostedService<NotificationReminderWorker>();
             builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();

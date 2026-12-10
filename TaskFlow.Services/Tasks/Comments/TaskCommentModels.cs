@@ -35,6 +35,20 @@ public class TaskCommentList
 
     // False for Viewers, so the page hides the posting form.
     public bool CanComment { get; set; }
+
+    // People who can be mentioned in a comment. Empty for Viewers.
+    public IReadOnlyList<TaskMentionCandidate> MentionCandidates { get; set; }
+        = Array.Empty<TaskMentionCandidate>();
+}
+
+// One person the comment box can suggest after the user types "@".
+// Only users who can read the project are returned, so a suggested
+// mention always resolves to a real notification recipient.
+public class TaskMentionCandidate
+{
+    public string UserId { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
 }
 
 public class TaskCommentResult

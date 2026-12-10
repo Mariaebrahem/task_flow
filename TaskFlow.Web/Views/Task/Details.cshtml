@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" />
 }
-<div class="container mt-4 task-details-root @(isModal ? "task-modal-page" : string.Empty)">
+<div class="container mt-4 task-details-root @(isModal ? "task-modal-page" : string.Empty)" id="task-details-root">
     @if (!isModal)
     {
         @await Component.InvokeAsync("Breadcrumbs", new { boardColumnId = Model.BoardColumnId, current = Model.Title })
@@ -83,7 +83,7 @@
                         <partial name="_ArchiveTaskButton" model="Model.Id" />
                     </div>
                 }
-                <form asp-controller="TaskDuplicate" asp-action="Duplicate" method="post">
+                <form asp-controller="TaskDuplicate" asp-action="Duplicate" method="post" data-ajax-skip>
                     <input type="hidden" name="taskId" value="@Model.Id" />
                     <button type="submit" class="btn btn-outline-primary btn-sm">Duplicate</button>
                 </form>
@@ -879,6 +879,18 @@
 
             <div class="card-body">
 
+                @{
+                    var mentionCandidates = comments.MentionCandidates;
+                }
+
+                <script type="application/json" id="mention-candidates">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                    mentionCandidates.Select(candidate => new
+                    {
+                        id = candidate.UserId,
+                        name = candidate.DisplayName,
+                        email = candidate.Email
+                    })))</script>
+
                 @if (comments.HasOlder)
                 {
                     <a class="btn btn-outline-secondary btn-sm mb-3"
@@ -916,9 +928,9 @@
                         <div class="mb-2">
                             <label for="newComment" class="form-label">Add a comment</label>
                             <textarea id="newComment" name="content" class="form-control"
-                                      rows="3" maxlength="5000" required></textarea>
+                                      rows="3" maxlength="5000" required data-mention-input></textarea>
                             <div class="form-text">
-                                Up to 5000 characters. Mention someone with @@their-email.
+                                Up to 5000 characters. Type @@ and pick a teammate to mention them.
                             </div>
                         </div>
 
@@ -936,25 +948,22 @@
     }
     </div>
 </div>
+@section Scripts {
+    <script src="~/js/mentions.js" asp-append-version="true"></script>
+    <script src="~/js/task-details.js" asp-append-version="true"></script>
+}
+
 @if (isModal)
 {
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-}
-<script>
+    <script src="~/js/mentions.js" asp-append-version="true"></script>
+    <script src="~/js/task-details.js" asp-append-version="true"></script>
+    <script>
         if (@isModal.ToString().ToLowerInvariant()) {
             document.querySelector('[data-board-move-task]')?.addEventListener('click', event => {
                 window.parent.postMessage({ type: 'taskflow:move-task', taskId: event.currentTarget.dataset.boardMoveTask }, window.location.origin);
             });
         }
-        (function () {
-            var el = document.getElementById('timer-elapsed');
-            if (!el || el.dataset.running !== 'true') return;
-            var s = parseInt(el.dataset.seconds, 10) || 0;
-            setInterval(function () {
-                s++;
-                var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-                el.textContent = (h ? h + 'h ' : '') + m + 'm ' + sec + 's';
-            }, 1000);
-        })();
-</script>
+    </script>
+}
 

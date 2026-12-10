@@ -15,9 +15,17 @@
     var time = ViewBag.Time as TaskTimeDetails;
     var comments = ViewBag.Comments as TaskCommentList;
     var boardColumns = ViewBag.BoardColumns as IReadOnlyList<BoardColumnItem> ?? Array.Empty<BoardColumnItem>();
+    var mentionCandidates = comments?.MentionCandidates ?? Array.Empty<TaskMentionCandidate>();
 }
 
 <div class="task-modal-content" data-task-id="@Model.Id" data-task-url="@Url.Action("Details", "Task", new { id = Model.Id, modal = true })">
+    <script type="application/json" id="mention-candidates">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        mentionCandidates.Select(candidate => new
+        {
+            id = candidate.UserId,
+            name = candidate.DisplayName,
+            email = candidate.Email
+        })))</script>
     <header class="task-modal-header">
         <div>
             @if (Model.CanEdit)
@@ -275,7 +283,7 @@
                                         <input type="hidden" name="taskId" value="@Model.Id" />
                                         <input type="hidden" name="parentCommentId" value="@comment.Id" />
                                         <label class="visually-hidden" for="modal-reply-content-@comment.Id">Reply</label>
-                                        <textarea id="modal-reply-content-@comment.Id" name="content" rows="2" maxlength="5000" required dir="auto" placeholder="Write a reply..."></textarea>
+                                        <textarea id="modal-reply-content-@comment.Id" name="content" rows="2" maxlength="5000" required dir="auto" placeholder="Write a reply..." data-mention-input></textarea>
                                         <button class="btn btn-primary btn-sm mt-2" type="submit">Reply</button>
                                         <button class="btn btn-light btn-sm mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#modal-reply-@comment.Id" aria-controls="modal-reply-@comment.Id">Cancel</button>
                                     </form>
@@ -289,7 +297,7 @@
                                         <input type="hidden" name="taskId" value="@Model.Id" />
                                         <input type="hidden" name="commentId" value="@comment.Id" />
                                         <label class="visually-hidden" for="modal-comment-content-@comment.Id">Edit comment</label>
-                                        <textarea id="modal-comment-content-@comment.Id" name="content" rows="3" maxlength="5000" required dir="auto">@comment.Content</textarea>
+                                        <textarea id="modal-comment-content-@comment.Id" name="content" rows="3" maxlength="5000" required dir="auto" data-mention-input>@comment.Content</textarea>
                                         <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button>
                                         <button class="btn btn-light btn-sm mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#modal-comment-display-@comment.Id,#modal-comment-edit-@comment.Id" aria-controls="modal-comment-display-@comment.Id modal-comment-edit-@comment.Id">Cancel</button>
                                     </form>
@@ -329,7 +337,7 @@
                                                 <input type="hidden" name="taskId" value="@Model.Id" />
                                                 <input type="hidden" name="commentId" value="@reply.Id" />
                                                 <label class="visually-hidden" for="modal-comment-content-@reply.Id">Edit reply</label>
-                                                <textarea id="modal-comment-content-@reply.Id" name="content" rows="3" maxlength="5000" required dir="auto">@reply.Content</textarea>
+                                                <textarea id="modal-comment-content-@reply.Id" name="content" rows="3" maxlength="5000" required dir="auto" data-mention-input>@reply.Content</textarea>
                                                 <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button>
                                                 <button class="btn btn-light btn-sm mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#modal-comment-display-@reply.Id,#modal-comment-edit-@reply.Id" aria-controls="modal-comment-display-@reply.Id modal-comment-edit-@reply.Id">Cancel</button>
                                             </form>
@@ -344,7 +352,7 @@
                         <form asp-controller="TaskComment" asp-action="Add" method="post" data-async-task-form class="task-modal-comment-form">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="taskId" value="@Model.Id" />
-                            <textarea name="content" rows="2" maxlength="5000" required dir="auto" placeholder="Write a comment..."></textarea>
+                            <textarea name="content" rows="2" maxlength="5000" required dir="auto" placeholder="Write a comment..." data-mention-input></textarea>
                             <button class="btn btn-primary btn-sm mt-2" type="submit">Send</button>
                         </form>
                     }

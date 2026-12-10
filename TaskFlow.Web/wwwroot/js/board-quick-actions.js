@@ -160,8 +160,10 @@
         const response = await fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
         const responseText = await response.text();
         if (!response.ok || response.redirected && /\/(login|account)(\/|$)/i.test(new URL(response.url).pathname)) throw new Error(extractResponseError(responseText) || 'Task details could not be loaded.');
+        window.TaskFlowMentions?.hide();
         modalContent.innerHTML = responseText;
         initializeDescriptionEditors(modalContent);
+        window.TaskFlowMentions?.init(modalContent);
         return url.toString();
     }
 
@@ -958,6 +960,7 @@
     });
     modalElement?.addEventListener('shown.bs.modal', positionToolPopover);
     modalElement?.addEventListener('hidden.bs.modal', () => {
+        window.TaskFlowMentions?.hide();
         closeToolPopover();
         if (!document.querySelector('.modal.show')) {
             document.querySelectorAll('.modal-backdrop').forEach(backdropElement => backdropElement.remove());

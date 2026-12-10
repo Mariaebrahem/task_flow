@@ -251,6 +251,10 @@ public class TaskAssignmentService : ITaskAssignmentService
 
         if (idsToRemove.Count > 0 || newAssignees.Count > 0)
         {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _context,
+                userId);
+
             var changedUserIds = idsToRemove
                 .Select(assignee => assignee.UserId)
                 .Concat(newAssignees.Select(assignee => assignee.UserId))
@@ -294,6 +298,20 @@ public class TaskAssignmentService : ITaskAssignmentService
                     actionType: ActivityActionType.Assigned,
                     description: $"{name} was unassigned from task \"{task.Title}\".",
                     oldValue: name);
+
+                // The person who lost the task is the one who needs to
+                // know, never the actor who removed them.
+                if (removed.UserId != userId)
+                {
+                    _context.AddNotification(
+                        userId: removed.UserId,
+                        type: NotificationType.TaskUnassigned,
+                        title: "Task unassigned",
+                        message: $"{actorName} removed you from \"{task.Title}\".",
+                        relatedEntityType: ActivityEntityTypes.Task,
+                        relatedEntityId: task.Id,
+                        actionUrl: $"/Task/Details/{task.Id}");
+                }
             }
 
             foreach (var added in newAssignees)
@@ -311,25 +329,21 @@ public class TaskAssignmentService : ITaskAssignmentService
                     actionType: ActivityActionType.Assigned,
                     description: $"Task \"{task.Title}\" was assigned to {name}.",
                     newValue: name);
-            }
-        }
 
-        // Notify only the people who were newly added, never the actor.
-        foreach (var added in newAssignees)
-        {
-            if (added.UserId == userId)
-            {
-                continue;
+                // Notify only the people who were newly added, never the
+                // actor.
+                if (added.UserId != userId)
+                {
+                    _context.AddNotification(
+                        userId: added.UserId,
+                        type: NotificationType.Assignment,
+                        title: "Task assigned",
+                        message: $"{actorName} assigned you to \"{task.Title}\".",
+                        relatedEntityType: ActivityEntityTypes.Task,
+                        relatedEntityId: task.Id,
+                        actionUrl: $"/Task/Details/{task.Id}");
+                }
             }
-
-            _context.AddNotification(
-                userId: added.UserId,
-                type: NotificationType.Assignment,
-                title: "New task assigned",
-                message: $"You were assigned to \"{task.Title}\".",
-                relatedEntityType: ActivityEntityTypes.Task,
-                relatedEntityId: task.Id,
-                actionUrl: $"/Task/Details/{task.Id}");
         }
 
         await _context.SaveChangesAsync();

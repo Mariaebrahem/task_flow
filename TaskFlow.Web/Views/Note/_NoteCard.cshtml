@@ -1,0 +1,84 @@
+@model TaskFlow.Services.Notes.NoteListItem
+@using TaskFlow.Web.Models
+@{
+    var title = NoteFormatting.DisplayTitle(Model.Title);
+    var color = string.IsNullOrWhiteSpace(Model.Color) ? "none" : Model.Color;
+    var nextPinned = Model.IsPinned ? "false" : "true";
+    var nextArchived = Model.IsArchived ? "false" : "true";
+}
+
+<article class="note-card note-card-@color"
+         data-note-id="@Model.Id"
+         data-pinned="@(Model.IsPinned ? "true" : "false")"
+         data-archived="@(Model.IsArchived ? "true" : "false")">
+
+    <div class="note-card-top">
+        <div class="note-card-labels">
+            @if (Model.IsPinned)
+            {
+                <span class="note-label note-label-pin" title="Pinned">
+                    <i class="bi bi-pin-angle-fill" aria-hidden="true"></i>
+                    <span class="visually-hidden">Pinned</span>
+                </span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.Category))
+            {
+                <span class="note-label note-label-category">@Model.Category</span>
+            }
+        </div>
+
+        <div class="dropdown note-card-menu">
+            <button type="button" class="note-menu-toggle" data-bs-toggle="dropdown"
+                    aria-expanded="false" aria-label="Actions for @title">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li>
+                    <button type="button" class="dropdown-item" data-note-action="edit">
+                        <i class="bi bi-pencil" aria-hidden="true"></i> Edit
+                    </button>
+                </li>
+                <li>
+                    <button type="button" class="dropdown-item" data-note-action="pin"
+                            data-pinned="@nextPinned">
+                        <i class="bi bi-pin-angle" aria-hidden="true"></i>
+                        @(Model.IsPinned ? "Unpin" : "Pin")
+                    </button>
+                </li>
+                <li>
+                    <button type="button" class="dropdown-item" data-note-action="archive"
+                            data-archived="@nextArchived">
+                        <i class="bi bi-archive" aria-hidden="true"></i>
+                        @(Model.IsArchived ? "Restore" : "Archive")
+                    </button>
+                </li>
+                <li><hr class="dropdown-divider" /></li>
+                <li>
+                    <button type="button" class="dropdown-item text-danger" data-note-action="delete">
+                        <i class="bi bi-trash" aria-hidden="true"></i> Delete
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <button type="button" class="note-card-body" data-note-action="edit"
+            aria-label="Open note: @title">
+        <h3 class="note-card-title">@title</h3>
+        @if (!string.IsNullOrWhiteSpace(Model.Preview))
+        {
+            <p class="note-card-preview">@Model.Preview</p>
+        }
+        else
+        {
+            <p class="note-card-preview note-card-preview-empty">No content yet</p>
+        }
+    </button>
+
+    <footer class="note-card-footer">
+        <time datetime="@Model.UpdatedAt.ToString("O")"
+              title="@Model.UpdatedAt.ToLocalTime().ToString("f")">
+            Edited @NoteFormatting.TimeAgo(Model.UpdatedAt)
+        </time>
+    </footer>
+</article>

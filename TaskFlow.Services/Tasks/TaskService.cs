@@ -3,6 +3,7 @@ using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Tasks.Models;
 using TaskEntity = TaskFlow.Data.Entities.Task;
@@ -464,6 +465,7 @@ public sealed class TaskService : ITaskService
                .ThenInclude(column => column.Board)
                    .ThenInclude(board => board.Project)
                        .ThenInclude(project => project.Team)
+           .Include(task => task.Assignees)
            .SingleOrDefaultAsync(task =>
                task.Id == taskId &&
                !task.IsArchived &&
@@ -511,6 +513,11 @@ public sealed class TaskService : ITaskService
             _dbContext.Entry(task).Property(t => t.RowVersion).OriginalValue = rowVersion;
         }
 
+        var previousTitle = task.Title;
+        var previousDescription = task.Description;
+        var previousPriority = task.Priority;
+        var previousDueDate = task.DueDate;
+
         task.Title = trimmedTitle;
         task.Description = normalizedDescription;
         task.Priority = priority;
@@ -528,6 +535,85 @@ public sealed class TaskService : ITaskService
             actionType: ActivityActionType.Updated,
             description: $"Task \"{task.Title}\" was updated.");
 
+        var changedFields = new List<string>();
+
+        if (!string.Equals(
+                previousTitle,
+                trimmedTitle,
+                StringComparison.Ordinal))
+        {
+            changedFields.Add("title");
+        }
+
+        if (!string.Equals(
+                previousDescription,
+                normalizedDescription,
+                StringComparison.Ordinal))
+        {
+            changedFields.Add("description");
+        }
+
+        if (previousPriority != priority)
+        {
+            changedFields.Add("priority");
+        }
+
+        if (previousDueDate?.Date != dueDate?.Date)
+        {
+            changedFields.Add("due date");
+        }
+
+        // Only changes a reader would care about reach the assignees.
+        // Start date and estimate changes are intentionally silent.
+        if (changedFields.Count > 0)
+        {
+            var recipients = NotificationRecipients.Excluding(
+                task.Assignees
+                    .Select(assignee => assignee.UserId)
+                    .Append(task.CreatedByUserId),
+                userId);
+
+            if (recipients.Count > 0)
+            {
+                var actorName = await NotificationRecipients.DisplayNameAsync(
+                    _dbContext,
+                    userId);
+
+                var message = BuildTaskUpdateMessage(
+                    actorName,
+                    previousTitle,
+                    trimmedTitle,
+                    previousPriority,
+                    priority,
+                    dueDate,
+                    changedFields);
+
+                foreach (var recipientId in recipients)
+                {
+                    _dbContext.AddNotification(
+                        userId: recipientId,
+                        type: NotificationType.TaskUpdate,
+                        title: "Task updated",
+                        message: message,
+                        relatedEntityType: ActivityEntityTypes.Task,
+                        relatedEntityId: task.Id,
+                        actionUrl: $"/Task/Details/{task.Id}");
+                }
+            }
+        }
+
+        // A new due date starts a fresh reminder cycle. Clear the previous
+        // reminders for this task so the worker can deliver them again.
+        if (previousDueDate?.Date != dueDate?.Date)
+        {
+            await _dbContext.Notifications
+                .Where(notification =>
+                    notification.RelatedEntityId == task.Id &&
+                    (notification.Type == NotificationType.TaskDueSoon ||
+                     notification.Type == NotificationType.TaskOverdue))
+                .ExecuteDeleteAsync();
+        }
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -543,6 +629,37 @@ public sealed class TaskService : ITaskService
             return TaskUpdateResult.Failed(
                 "The task could not be saved. Please try again.");
         }
+    }
+
+    // Builds one readable sentence for the fields that changed, instead of
+    // sending one notification per field.
+    private static string BuildTaskUpdateMessage(
+        string actorName,
+        string previousTitle,
+        string newTitle,
+        TaskPriority previousPriority,
+        TaskPriority newPriority,
+        DateTime? newDueDate,
+        IReadOnlyList<string> changedFields)
+    {
+        if (changedFields.Count == 1)
+        {
+            switch (changedFields[0])
+            {
+                case "priority":
+                    return $"{actorName} changed the priority of \"{newTitle}\" from {previousPriority} to {newPriority}.";
+
+                case "due date":
+                    return newDueDate.HasValue
+                        ? $"{actorName} changed the due date of \"{newTitle}\" to {newDueDate.Value:MMM d, yyyy}."
+                        : $"{actorName} removed the due date from \"{newTitle}\".";
+
+                case "title":
+                    return $"{actorName} renamed task \"{previousTitle}\" to \"{newTitle}\".";
+            }
+        }
+
+        return $"{actorName} updated the {string.Join(", ", changedFields)} of task \"{newTitle}\".";
     }
 
     // ---------------------------------------------------------
@@ -564,6 +681,7 @@ public sealed class TaskService : ITaskService
                 .ThenInclude(column => column.Board)
                     .ThenInclude(board => board.Project)
                         .ThenInclude(project => project.Team)
+            .Include(task => task.Assignees)
             .SingleOrDefaultAsync(task =>
                 task.Id == taskId &&
                 !task.IsArchived &&
@@ -589,6 +707,31 @@ public sealed class TaskService : ITaskService
             entityId: task.Id,
             actionType: ActivityActionType.Archived,
             description: $"Task \"{task.Title}\" was archived.");
+
+        var archiveRecipients = NotificationRecipients.Excluding(
+            task.Assignees
+                .Select(assignee => assignee.UserId)
+                .Append(task.CreatedByUserId),
+            userId);
+
+        if (archiveRecipients.Count > 0)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext,
+                userId);
+
+            foreach (var recipientId in archiveRecipients)
+            {
+                _dbContext.AddNotification(
+                    userId: recipientId,
+                    type: NotificationType.TaskArchived,
+                    title: "Task archived",
+                    message: $"{actorName} archived task \"{task.Title}\".",
+                    relatedEntityType: ActivityEntityTypes.Task,
+                    relatedEntityId: task.Id,
+                    actionUrl: $"/Board/ArchivedTasks?boardId={task.BoardColumn.BoardId}");
+            }
+        }
 
         try
         {
@@ -685,6 +828,7 @@ public sealed class TaskService : ITaskService
                 .ThenInclude(column => column.Board)
                     .ThenInclude(board => board.Project)
                         .ThenInclude(project => project.Team)
+            .Include(task => task.Assignees)
             .SingleOrDefaultAsync(task =>
                 task.Id == taskId &&
                 task.IsArchived &&
@@ -712,6 +856,31 @@ public sealed class TaskService : ITaskService
             entityId: task.Id,
             actionType: ActivityActionType.Restored,
             description: $"Task \"{task.Title}\" was restored.");
+
+        var restoreRecipients = NotificationRecipients.Excluding(
+            task.Assignees
+                .Select(assignee => assignee.UserId)
+                .Append(task.CreatedByUserId),
+            userId);
+
+        if (restoreRecipients.Count > 0)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext,
+                userId);
+
+            foreach (var recipientId in restoreRecipients)
+            {
+                _dbContext.AddNotification(
+                    userId: recipientId,
+                    type: NotificationType.TaskRestored,
+                    title: "Task restored",
+                    message: $"{actorName} restored task \"{task.Title}\".",
+                    relatedEntityType: ActivityEntityTypes.Task,
+                    relatedEntityId: task.Id,
+                    actionUrl: $"/Task/Details/{task.Id}");
+            }
+        }
 
         try
         {

@@ -40,14 +40,23 @@
                     </span>
                     <div class="inbox-message">
                         <div class="inbox-meta">
-                            <span>@item.Type</span>
+                            <span>@NotificationTypeLabels.For(item.Type)</span>
                             @if (!item.IsRead)
                             {
                                 <span class="inbox-unread-label">Unread</span>
                             }
                             <time datetime="@item.CreatedAt.ToString("O")">@item.CreatedAt.ToLocalTime().ToString("g")</time>
                         </div>
-                        <h2 class="h6 mb-1">@item.Title</h2>
+                        <h2 class="h6 mb-1">
+                            @if (!string.IsNullOrWhiteSpace(item.ActionUrl))
+                            {
+                                <a asp-controller="Notification" asp-action="Open" asp-route-id="@item.Id" class="text-reset text-decoration-none">@item.Title</a>
+                            }
+                            else
+                            {
+                                @item.Title
+                            }
+                        </h2>
                         <p class="mb-0">@item.Message</p>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(item.ActionUrl) || !item.IsRead)
@@ -55,7 +64,7 @@
                         <div class="inbox-actions">
                             @if (!string.IsNullOrWhiteSpace(item.ActionUrl))
                             {
-                                <a href="@item.ActionUrl" class="btn btn-sm btn-outline-primary" aria-label="Open: @item.Title">
+                                <a asp-controller="Notification" asp-action="Open" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary" aria-label="Open: @item.Title">
                                     Open <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
                                 </a>
                             }

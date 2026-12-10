@@ -63,7 +63,7 @@
                     <input type="hidden" name="commentId" value="@c.Id" />
                     <label class="visually-hidden" for="editbox-@c.Id">Edit comment</label>
                     <textarea id="editbox-@c.Id" name="content" class="form-control mb-2"
-                              rows="3" maxlength="5000" required>@c.Content</textarea>
+                              rows="3" maxlength="5000" required data-mention-input>@c.Content</textarea>
                     <button class="btn btn-primary btn-sm" type="submit">Save</button>
                 </form>
             </div>
@@ -77,7 +77,7 @@
                     <input type="hidden" name="parentCommentId" value="@c.Id" />
                     <label class="visually-hidden" for="replybox-@c.Id">Reply</label>
                     <textarea id="replybox-@c.Id" name="content" class="form-control mb-2"
-                              rows="2" maxlength="5000" required></textarea>
+                              rows="2" maxlength="5000" required data-mention-input></textarea>
                     <button class="btn btn-primary btn-sm" type="submit">Reply</button>
                 </form>
             </div>

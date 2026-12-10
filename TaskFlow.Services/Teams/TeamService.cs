@@ -3,6 +3,7 @@ using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
 using TaskFlow.Data.Enums;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Teams.Models;
 using TaskFlow.Services.Workspaces.Models;
 
@@ -281,6 +282,21 @@ public sealed class TeamService : ITeamService
             });
         }
 
+        if (targetUser.Id != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+
+            _dbContext.AddNotification(
+                userId: targetUser.Id,
+                type: NotificationType.TeamMembership,
+                title: "Added to team",
+                message: $"{actorName} added you to \"{team.Name}\" as {role}.",
+                relatedEntityType: ActivityEntityTypes.Team,
+                relatedEntityId: teamId,
+                actionUrl: $"/Team/Details/{teamId}");
+        }
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -378,7 +394,23 @@ public sealed class TeamService : ITeamService
             }
         }
 
+        var previousRole = membership.Role;
         membership.Role = role;
+
+        if (previousRole != role && membership.UserId != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+
+            _dbContext.AddNotification(
+                userId: membership.UserId,
+                type: NotificationType.RoleChange,
+                title: "Team role changed",
+                message: $"{actorName} changed your role in \"{team.Name}\" to {role}.",
+                relatedEntityType: ActivityEntityTypes.Team,
+                relatedEntityId: teamId,
+                actionUrl: $"/Team/Details/{teamId}");
+        }
 
         try
         {
@@ -460,6 +492,21 @@ public sealed class TeamService : ITeamService
         }
 
         membership.IsActive = false;
+
+        if (membership.UserId != actorUserId)
+        {
+            var actorName = await NotificationRecipients.DisplayNameAsync(
+                _dbContext, actorUserId);
+
+            _dbContext.AddNotification(
+                userId: membership.UserId,
+                type: NotificationType.TeamMembership,
+                title: "Removed from team",
+                message: $"{actorName} removed you from \"{team.Name}\".",
+                relatedEntityType: ActivityEntityTypes.Team,
+                relatedEntityId: teamId,
+                actionUrl: $"/Team/Details/{teamId}");
+        }
 
         try
         {
@@ -659,6 +706,14 @@ public sealed class TeamService : ITeamService
             actionType: ActivityActionType.Updated,
             description: $"Team \"{trimmedName}\" was updated.");
 
+        await NotifyTeamAudienceAsync(
+            team.Id,
+            userId,
+            NotificationType.TeamUpdate,
+            "Team updated",
+            actorName => $"{actorName} updated team \"{trimmedName}\".",
+            $"/Team/Details/{team.Id}");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -718,6 +773,14 @@ public sealed class TeamService : ITeamService
             entityId: team.Id,
             actionType: ActivityActionType.Archived,
             description: $"Team \"{team.Name}\" was archived.");
+
+        await NotifyTeamAudienceAsync(
+            team.Id,
+            userId,
+            NotificationType.TeamArchived,
+            "Team archived",
+            actorName => $"{actorName} archived team \"{team.Name}\".",
+            $"/Team/Archived?workspaceId={team.WorkspaceId}");
 
         try
         {
@@ -779,6 +842,14 @@ public sealed class TeamService : ITeamService
             actionType: ActivityActionType.Restored,
             description: $"Team \"{team.Name}\" was restored.");
 
+        await NotifyTeamAudienceAsync(
+            team.Id,
+            userId,
+            NotificationType.TeamRestored,
+            "Team restored",
+            actorName => $"{actorName} restored team \"{team.Name}\".",
+            $"/Team/Details/{team.Id}");
+
         try
         {
             await _dbContext.SaveChangesAsync();
@@ -824,6 +895,40 @@ public sealed class TeamService : ITeamService
 
     // The user's roles around one team, including archived teams (restoring
     // needs to see them). Null when the team does not exist.
+    private async System.Threading.Tasks.Task NotifyTeamAudienceAsync(
+        Guid teamId,
+        string actorUserId,
+        NotificationType type,
+        string title,
+        Func<string, string> buildMessage,
+        string actionUrl)
+    {
+        var recipients = NotificationRecipients.Excluding(
+            await NotificationRecipients.TeamMembersAsync(_dbContext, teamId),
+            actorUserId);
+
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        var actorName = await NotificationRecipients.DisplayNameAsync(
+            _dbContext, actorUserId);
+        var message = buildMessage(actorName);
+
+        foreach (var recipientId in recipients)
+        {
+            _dbContext.AddNotification(
+                userId: recipientId,
+                type: type,
+                title: title,
+                message: message,
+                relatedEntityType: ActivityEntityTypes.Team,
+                relatedEntityId: teamId,
+                actionUrl: actionUrl);
+        }
+    }
+
     private async Task<TeamAccessState?> GetTeamAccessStateAsync(
         Guid teamId,
         string userId)
