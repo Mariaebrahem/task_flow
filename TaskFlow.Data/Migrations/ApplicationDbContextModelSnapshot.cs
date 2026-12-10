@@ -881,6 +881,56 @@ namespace TaskFlow.Data.Migrations
                     b.ToTable("Notifications", (string)null);
                 });
 
+            modelBuilder.Entity("TaskFlow.Data.Entities.PersonalNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPinned")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Category");
+
+                    b.HasIndex("UserId", "UpdatedAt");
+
+                    b.HasIndex("UserId", "IsArchived", "IsPinned", "UpdatedAt");
+
+                    b.ToTable("PersonalNotes", (string)null);
+                });
+
             modelBuilder.Entity("TaskFlow.Data.Entities.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2130,6 +2180,17 @@ namespace TaskFlow.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TaskFlow.Data.Entities.PersonalNote", b =>
+                {
+                    b.HasOne("TaskFlow.Data.Entities.ApplicationUser", "User")
+                        .WithMany("PersonalNotes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TaskFlow.Data.Entities.Project", b =>
                 {
                     b.HasOne("TaskFlow.Data.Entities.Team", "Team")
@@ -2581,6 +2642,8 @@ namespace TaskFlow.Data.Migrations
                     b.Navigation("Mentions");
 
                     b.Navigation("Notifications");
+
+                    b.Navigation("PersonalNotes");
 
                     b.Navigation("ProjectMemberships");
 
