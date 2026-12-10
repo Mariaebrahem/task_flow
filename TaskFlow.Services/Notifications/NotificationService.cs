@@ -105,6 +105,35 @@ public sealed class NotificationService : INotificationService
         return true;
     }
 
+    public async Task<string?> OpenAsync(Guid notificationId, string userId)
+    {
+        if (notificationId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        var notification = await _dbContext.Notifications
+            .SingleOrDefaultAsync(notification =>
+                notification.Id == notificationId &&
+                notification.UserId == userId);
+
+        if (notification is null)
+        {
+            return null;
+        }
+
+        if (!notification.IsRead)
+        {
+            notification.IsRead = true;
+            notification.ReadAt = DateTime.UtcNow;
+
+            await _dbContext.SaveChangesAsync();
+        }
+
+        return notification.ActionUrl;
+    }
+
     public async Task<int> MarkAllAsReadAsync(string userId)
     {
         if (string.IsNullOrWhiteSpace(userId))
