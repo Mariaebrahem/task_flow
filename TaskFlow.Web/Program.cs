@@ -51,6 +51,8 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
             builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
             builder.Services.AddScoped<INotificationService, NotificationService>();
+            builder.Services.AddScoped<INotificationReminderService, NotificationReminderService>();
+            builder.Services.AddHostedService<NotificationReminderWorker>();
             builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();

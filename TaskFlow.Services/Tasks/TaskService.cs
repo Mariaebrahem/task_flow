@@ -602,6 +602,18 @@ public sealed class TaskService : ITaskService
             }
         }
 
+        // A new due date starts a fresh reminder cycle. Clear the previous
+        // reminders for this task so the worker can deliver them again.
+        if (previousDueDate?.Date != dueDate?.Date)
+        {
+            await _dbContext.Notifications
+                .Where(notification =>
+                    notification.RelatedEntityId == task.Id &&
+                    (notification.Type == NotificationType.TaskDueSoon ||
+                     notification.Type == NotificationType.TaskOverdue))
+                .ExecuteDeleteAsync();
+        }
+
         try
         {
             await _dbContext.SaveChangesAsync();
