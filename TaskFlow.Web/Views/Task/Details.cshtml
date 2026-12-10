@@ -949,12 +949,14 @@
     </div>
 </div>
 @section Scripts {
+    <script src="~/js/mentions.js" asp-append-version="true"></script>
     <script src="~/js/task-details.js" asp-append-version="true"></script>
 }
 
 @if (isModal)
 {
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/mentions.js" asp-append-version="true"></script>
     <script src="~/js/task-details.js" asp-append-version="true"></script>
     <script>
         if (@isModal.ToString().ToLowerInvariant()) {
