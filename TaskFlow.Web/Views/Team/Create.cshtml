@@ -1,8 +1,8 @@
 @model TaskFlow.Web.Models.CreateTeamViewModel
 @{
-    var setup = Context.Request.Query["setup"] == "welcome" ? "welcome" : null;
     ViewData["Title"] = "Create Team";
     var workspaceId = (Guid?)ViewData["WorkspaceId"];
+    ViewData["ShellWorkspaceId"] = workspaceId;
 }
 
 <div class="row justify-content-center">
@@ -10,8 +10,10 @@
         @await Component.InvokeAsync("Breadcrumbs", new { workspaceId, current = "Create team" })
         <div class="card shadow-sm">
             <div class="card-body p-4 p-md-5">
-                <h1 class="h3 mb-4">Create team</h1>
-                <form asp-action="Create" asp-route-workspaceId="@workspaceId" asp-route-setup="@setup" method="post" data-setup-submit="@(setup is null ? null : "Team")">
+                <h1 class="h3 mb-2">Create team</h1>
+                <p class="text-break">Workspace · <strong>@ViewData["WorkspaceName"]</strong></p>
+                <a class="btn btn-outline-secondary btn-sm mb-3" asp-controller="Dashboard" asp-action="Index" asp-route-setup="team">Change workspace</a>
+                <form asp-action="Create" asp-route-workspaceId="@workspaceId" method="post">
                     <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                     <div class="mb-3">
                         <label asp-for="Name" class="form-label"></label>

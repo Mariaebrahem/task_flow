@@ -92,12 +92,22 @@
     border-radius: 999px; background: var(--action-color); color: var(--ink);
 }
 @media (min-width: 992px) {
-    .workspace-nav .workspace-nav-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .workspace-nav .workspace-nav-inner { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); gap: .5rem; }
+    .workspace-nav .nav-link { white-space: nowrap; }
     .workspace-nav .navbar-brand { grid-column: 1; justify-self: start; }
     .workspace-nav .navbar-collapse { grid-column: 2; justify-self: center; }
     .workspace-nav .nav-account-tools { grid-column: 3; justify-self: end; }
 }
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    .workspace-nav .nav-segments .nav-link { padding-inline: .95rem .55rem; }
+    .workspace-nav .navbar-brand { margin-inline-end: 0; }
+}
+@media (max-width: 575.98px) {
+    .workspace-nav .nav-account-tools .nav-start { display: none; }
+    .workspace-nav .navbar-brand { font-size: clamp(1rem, 5vw, 1.32rem); }
+}
 @media (max-width: 991.98px) {
+    .workspace-nav .navbar-brand { justify-self: start; }
     .workspace-nav .nav-segments { margin-block: .5rem; border-radius: .9rem; }
     .workspace-nav .nav-segments .nav-link { justify-content: start; border-radius: .6rem; }
     .workspace-nav .nav-guest-actions { display: flex; gap: .45rem; padding: 0 .25rem .5rem; }

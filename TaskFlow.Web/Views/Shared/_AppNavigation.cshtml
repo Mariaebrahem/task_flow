@@ -9,8 +9,10 @@
     {
         "Dashboard" when Context.Request.Query["myBoards"] == "1" => "My Boards",
         "Dashboard" when Context.Request.Query.ContainsKey("workQuery") => "Search",
-        "Dashboard" => setup.Length > 0 ? "Get started" : "Home",
-        "Workspace" or "Team" => "Workspaces",
+        "Dashboard" => setup.Length > 0 ? "Get started" : ViewData["Title"]?.ToString(),
+        "Workspace" when Context.Request.Query["browse"] == "teams" => "Teams",
+        "Workspace" => "Workspaces",
+        "Team" => "Teams",
         "Project" => "Projects",
         "Board" => "Boards",
         "Task" or "TaskList" => "Tasks",
@@ -23,6 +25,10 @@
     var workspaceId = ViewData["ShellWorkspaceId"] as Guid?
         ?? projects.FirstOrDefault(project => project.Id == currentProjectId)?.WorkspaceId;
     var currentWorkspace = workspaces.FirstOrDefault(workspace => workspace.Id == workspaceId);
+    var currentProject = projects.FirstOrDefault(item => item.Id == currentProjectId);
+    var boardUrl = currentProject is not null && await Boards.CanManageProjectBoardsAsync(currentProject.Id, Model.Id)
+        ? Url.Action("Create", "Board", new { projectId = currentProject.Id, currentProject.TeamId })
+        : Url.Action("Index", "Dashboard", new { setup = "board", workspaceId });
     var boardLinks = new List<(Guid Id, string Name, Guid ProjectId)>();
     foreach (var project in projects.Where(project => workspaceId is null || project.WorkspaceId == workspaceId)
         .OrderByDescending(project => project.Id == currentProjectId).Take(5))
@@ -48,7 +54,7 @@
         <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
     </button>
     <nav class="app-toolbar-trail" aria-label="Application location">
-        <a asp-controller="Dashboard" asp-action="Index">TaskFlow</a>
+        <a asp-controller="Home" asp-action="Index">TaskFlow</a>
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         <strong aria-current="location">@(section)</strong>
     </nav>
@@ -66,7 +72,7 @@
 
 <aside id="app-sidebar" class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" aria-label="Application sidebar">
     <div class="app-side-heading">
-        <a class="app-side-brand" asp-controller="Dashboard" asp-action="Index" aria-label="TaskFlow Home">
+        <a class="app-side-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow Home">
             <partial name="_TaskFlowBrand" />
         </a>
         <button type="button" class="app-side-dismiss" data-bs-dismiss="offcanvas" data-bs-target="#app-sidebar" aria-label="Close sidebar">
@@ -91,12 +97,18 @@
             </div>
         </details>
         <nav class="app-side-links" aria-label="Your work">
-            <a asp-controller="Dashboard" asp-action="Index" aria-current="@(section == "Home" ? "page" : null)">
+            <a asp-controller="Home" asp-action="Index">
                 <i class="bi bi-house-door" aria-hidden="true"></i><span>Home</span></a>
+            <a asp-controller="Dashboard" asp-action="Index" aria-current="@(section == "My Dashboard" ? "page" : null)">
+                <i class="bi bi-speedometer2" aria-hidden="true"></i><span>My Dashboard</span></a>
             <a asp-controller="Workspace" asp-action="Index" aria-current="@(section == "Workspaces" ? "page" : null)">
                 <i class="bi bi-grid-1x2" aria-hidden="true"></i><span>My Workspaces</span></a>
+            <a asp-controller="Workspace" asp-action="Index" asp-route-browse="teams" aria-current="@(section == "Teams" ? "page" : null)">
+                <i class="bi bi-people" aria-hidden="true"></i><span>Teams by workspace</span></a>
             <a asp-controller="Project" asp-action="MyProjects" aria-current="@(section == "Projects" ? "page" : null)">
                 <i class="bi bi-folder2" aria-hidden="true"></i><span>My Projects</span></a>
+            <a asp-controller="Note" asp-action="Index" aria-current="@(controller == "Note" ? "page" : null)">
+                <i class="bi bi-journal-text" aria-hidden="true"></i><span>My notes</span></a>
         </nav>
         <nav class="app-side-links app-side-boards" aria-label="My boards">
             <h2>@(currentWorkspace is null ? "Board shortcuts" : "Boards in this workspace")</h2>
@@ -147,8 +159,10 @@
             <div class="modal-header"><h2 class="modal-title" id="app-create-title">Create something</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
             <div class="modal-body app-create-options">
-                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="task" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Task</strong><small>Choose a board and column</small></a>
-                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="board" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Board</strong><small>Choose a project</small></a>
+                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="team"><i class="bi bi-people" aria-hidden="true"></i><strong>Team</strong><small>Choose a workspace</small></a>
+                <a asp-controller="Note" asp-action="Index"><i class="bi bi-journal-text" aria-hidden="true"></i><strong>My Notes</strong><small>Open personal notes</small></a>
+                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="task" asp-route-workspaceId="@workspaceId" asp-route-projectId="@currentProjectId" asp-route-boardId="@ViewData["ShellBoardId"]"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Task</strong><small>Choose a board and column</small></a>
+                <a href="@boardUrl"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Board</strong><small>Create a project board</small></a>
                 <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="project" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Project</strong><small>Choose a team</small></a>
                 <a asp-controller="Workspace" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Workspace</strong></a>
             </div>

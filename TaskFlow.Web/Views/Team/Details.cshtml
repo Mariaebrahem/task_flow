@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = Model.Name;
     ViewData["ShellWorkspaceId"] = Model.WorkspaceId;
-    ViewData["SetupContinueUrl"] = Url.Action("Index", "Dashboard", new { setup = "welcome", workspaceId = Model.WorkspaceId, teamId = Model.Id });
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { teamId = Model.Id })
@@ -22,6 +21,11 @@
         }
     </div>
     <div class="section-actions">
+        <a asp-action="Index" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-primary">All teams</a>
+        @if (Model.CanEdit)
+        {
+            <a asp-controller="Project" asp-action="Create" asp-route-teamId="@Model.Id" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-primary">+ Create project</a>
+        }
         <a asp-controller="Project" asp-action="Index" asp-route-teamId="@Model.Id" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-primary">Open team projects <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         @if (Model.CanEdit)
         {

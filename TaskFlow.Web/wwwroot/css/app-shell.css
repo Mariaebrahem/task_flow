@@ -68,7 +68,10 @@
 .app-toolbar-trail a { text-decoration: none; }
 .app-toolbar-trail .bi { font-size: .72rem; }
 .app-toolbar-trail strong { white-space: nowrap; }
-.app-toolbar-actions { margin-left: auto; }
+.app-toolbar-actions { margin-left: auto; flex-shrink: 0; }
+.app-create-trigger { white-space: nowrap; }
+.app-toolbar-trail { min-width: 0; }
+.app-toolbar-trail strong { overflow: hidden; text-overflow: ellipsis; }
 .app-icon-button, .app-search-trigger {
     display: inline-flex;
     align-items: center;
@@ -180,23 +183,26 @@
 .first-board-setup { --app-sidebar-width: 0px; --app-toolbar-height: 0px; }
 .first-board-setup .app-content { grid-row: 1 / -1; }
 .setup-brand { display: inline-flex; margin-bottom: 1.4rem; }
-.setup-eyebrow { color: var(--app-accent); text-transform: uppercase; font-size: .77rem; letter-spacing: .08em; font-weight: 700; }
-.setup-welcome h1 { max-width: 18ch; color: inherit; font-size: clamp(2.1rem, 4vw, 4rem); letter-spacing: -.04em; margin-bottom: clamp(1.3rem, 3vw, 2.7rem); }
-.setup-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
-.setup-step { display: flex; flex-direction: column; padding: clamp(.8rem, 1.45vw, 1.35rem); min-width: 0; min-height: 12.7rem; border: 1px solid #ffffff32; border-radius: 1rem; background: #ffffff13; }
-.setup-step[aria-current] { border-color: var(--app-accent); background: #ffffff23; }
-.setup-step-number { color: var(--app-accent); margin-bottom: .55rem; }
-.setup-step h2 { color: inherit; font-size: clamp(1.05rem, 1.45vw, 1.3rem); }
-.setup-step p { color: #fff0e9; font-size: .88rem; }
-.setup-step form { display: grid; gap: .55rem; margin-top: auto; }
-.setup-step input { width: 100%; min-height: 2.45rem; padding: .45rem .55rem; border: 1px solid #ffffff46; border-radius: .55rem; background: #141d3180; color: #fff; }
-.setup-step input::placeholder { color: #f4ede0b5; }
-.setup-step .btn { border-radius: 999px; font-size: .92rem; }
-.setup-step-value { margin-top: auto; overflow-wrap: anywhere; }
-.setup-step-change, .setup-existing a, .setup-skip { color: #fff0e9; }
-.setup-existing { margin-top: 1rem; }
-.setup-existing a { display: block; padding: .4rem 0; }
-.setup-skip { display: inline-block; margin-top: 1.2rem; }
+
+.setup-welcome h1 { color: inherit; font-size: clamp(1.9rem, 3.7vw, 3.5rem); letter-spacing: -.04em; margin-bottom: 1.3rem; }
+.setup-actions, .setup-space { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.setup-actions a, .setup-space a { display: flex; gap: .6rem; align-items: center; text-decoration: none; color: inherit; }
+.setup-actions a, .setup-space a + a { border: 1px solid #ffffff50; border-radius: 2rem; padding: .75rem 1.2rem; font-weight: 650; background: #ffffff12; }
+.setup-actions a:first-child, .setup-actions a:hover, .setup-space a + a:hover { background: var(--app-accent); color: var(--app-ink); }
+.setup-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 1rem; margin-block: 2rem; }
+.setup-card { background: #ffffff10; border: 1px solid #ffffff36; padding: clamp(1rem, 2vw, 2rem); border-radius: 1rem; }
+.setup-card h2 { color: inherit; font-size: 1.35rem; margin-bottom: 1rem; }
+.setup-card form { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); }
+.setup-card input { padding: .7rem; border-radius: .6rem; border: 1px solid #ffffff66; background: #141d3180; color: white; }
+.setup-card input::placeholder { color: #f4ede0bb; }
+.setup-space { border-top: 1px solid #ffffff30; padding-block: .8rem; justify-content: space-between; }
+.setup-space a:first-child { flex: 1 1 11rem; flex-direction: column; align-items: start; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.setup-space a:first-child:hover, .setup-space small { color: #ffd2bf; }
+.setup-space a + a { padding: .5rem .85rem; font-size: .9rem; }
+@media (max-width: 850px) {
+    .setup-columns { grid-template-columns: minmax(0, 1fr); }
+    .setup-actions a { flex: 1 1 auto; justify-content: center; }
+}
 .setup-picker { display: grid; gap: .85rem; padding: 1.25rem; max-width: 42rem; }
 .setup-destinations { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1.45rem; }
 .setup-destinations a { border: 1px solid #ffffff36; border-radius: 999px; padding: .5rem .85rem; color: inherit; text-decoration: none; }
@@ -259,9 +265,6 @@
 .app-project-status[data-project-status="Active"], .app-project-status[data-project-status="Completed"] { background: #dbe9dc; color: #295d46; }
 .app-project-status[data-project-status="OnHold"] { background: #f3e4c8; color: #674921; }
 
-@media (max-width: 1199.98px) {
-    .setup-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 991.98px) {
     .signed-in-app { --app-sidebar-width: 0px; }
     .signed-in-app .app-sidebar { width: var(--bs-offcanvas-width); }
@@ -271,6 +274,9 @@
     .app-side-dismiss { display: inline-grid; place-items: center; background: #ffffff1a; color: inherit; border: 1px solid #ffffff45; border-radius: 50%; width: 2.5rem; height: 2.5rem; }
 }
 @media (max-width: 680px) {
+    .signed-in-app .app-content { padding: 1rem .85rem 5rem; }
+    .app-page-heading, .app-search-result, .app-create-options a { overflow-wrap: anywhere; }
+    .app-task-feed li { grid-template-columns: auto minmax(0, 1fr) auto; overflow-wrap: anywhere; }
     .signed-in-app > .app-toolbar { gap: .4rem; }
     .app-toolbar-trail :is(a, .bi), .app-search-trigger :is(span, kbd) { display: none; }
     .app-toolbar-actions { gap: .4rem; }
@@ -278,9 +284,11 @@
     .app-home-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 460px) {
-    .app-toolbar-trail { min-width: 0; }
-    .app-toolbar-trail strong { overflow: hidden; text-overflow: ellipsis; font-size: .8rem; }
+    .app-toolbar-trail strong { font-size: .8rem; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+    .setup-picker .app-search-result:has(small) { flex-direction: column; align-items: start; gap: .15rem; }
     .app-create-trigger { padding-inline: .6rem; }
-    .setup-steps { grid-template-columns: minmax(0, 1fr); }
-    .setup-step { min-height: 0; }
+}
+@media (max-width: 380px) {
+    .app-create-trigger .bi { display: none; }
+    .signed-in-app > .app-toolbar { padding-inline: .5rem; }
 }

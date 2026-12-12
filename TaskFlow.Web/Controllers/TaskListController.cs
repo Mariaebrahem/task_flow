@@ -37,14 +37,15 @@ public class TaskListController : Controller
         bool desc,
         Guid? savedId,
         bool noDefault = false,
-        int page = 1)
+        int page = 1,
+        Guid? boardId = null)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Challenge();
 
         TaskSearchFilter? filter = null;
 
-        if (savedId.HasValue)
+        if (!boardId.HasValue && savedId.HasValue)
         {
             filter = await _savedFilters.GetAsync(projectId, savedId.Value, userId);
         }
@@ -70,13 +71,14 @@ public class TaskListController : Controller
 
         filter.Page = page;
 
-        var result = await _searchService.SearchAsync(projectId, userId, filter);
+        var result = await _searchService.SearchAsync(projectId, userId, filter, boardId);
 
         if (result is null) return NotFound();
 
         ViewBag.Filter = filter;
-        ViewBag.Saved = await _savedFilters.ListAsync(projectId, userId)
-            ?? (IReadOnlyList<SavedFilterView>)Array.Empty<SavedFilterView>();
+        if (!boardId.HasValue)
+            ViewBag.Saved = await _savedFilters.ListAsync(projectId, userId)
+                ?? (IReadOnlyList<SavedFilterView>)Array.Empty<SavedFilterView>();
 
         return View(result);
     }

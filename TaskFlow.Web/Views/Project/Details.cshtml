@@ -4,7 +4,7 @@
 @{
     ViewData["Title"] = Model.Name;
     ViewData["ShellWorkspaceId"] = Model.WorkspaceId;
-    ViewData["SetupContinueUrl"] = Url.Action("Index", "Dashboard", new { setup = "welcome", workspaceId = Model.WorkspaceId, teamId = Model.TeamId, projectId = Model.Id });
+    ViewData["ShellProjectId"] = Model.Id;
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.Id })
@@ -42,6 +42,10 @@
             </dl>
         </div>
     <div class="section-actions">
+        @if (Model.CanManageProject)
+        {
+            <a asp-controller="Board" asp-action="Create" asp-route-projectId="@Model.Id" asp-route-teamId="@Model.TeamId" class="btn btn-outline-primary">+ Create board</a>
+        }
         <a asp-controller="Board" asp-action="Index" asp-route-projectId="@Model.Id" asp-route-teamId="@Model.TeamId" class="btn btn-primary">Open boards <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         <a href="#project-members" class="btn btn-outline-primary">Members</a>
         <a asp-controller="Dashboard" asp-action="ProjectReport" asp-route-id="@Model.Id" class="btn btn-outline-secondary">

@@ -24,6 +24,32 @@ public sealed class TaskSearchServiceIntegrationTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public AsyncTask BoardListOnlyShowsItsOwnTasksAndColumns() => RunAsync(async s =>
+    {
+        var db = s.NewContext();
+        var board = new Board { Id = Guid.NewGuid(), ProjectId = s.ProjectId, Name = "Empty board" };
+        db.Boards.Add(board);
+        await db.SaveChangesAsync();
+
+        var service = s.NewService();
+        var empty = await service.SearchAsync(s.ProjectId, s.ManagerId, All(), board.Id);
+        Assert.NotNull(empty);
+        Assert.Empty(empty.Rows);
+        Assert.Empty(empty.Columns);
+        Assert.Equal(0, empty.TotalCount);
+
+        var existingId = await db.BoardColumns.Where(c => c.Id == s.TodoColumnId)
+            .Select(c => c.BoardId).SingleAsync();
+        var existing = await service.SearchAsync(s.ProjectId, s.ManagerId, All(), existingId);
+        Assert.Equal(5, existing!.TotalCount);
+        Assert.Equal(2, existing.Columns.Count);
+        Assert.Null(await service.SearchAsync(s.ProjectId, s.OutsiderId, All(), existingId));
+        var foreignId = await db.Boards.Where(b => b.ProjectId == s.OtherProjectId).Select(b => b.Id).SingleAsync();
+        Assert.Null(await service.SearchAsync(s.ProjectId, s.ManagerId, All(), foreignId));
+    });
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public AsyncTask OnlyPeopleWhoCanReadTheProjectGetResults() => RunAsync(async s =>
     {
         foreach (var userId in new[] { s.ViewerId, s.MemberId, s.ManagerId, s.AdminId })

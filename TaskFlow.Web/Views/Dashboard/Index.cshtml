@@ -4,17 +4,21 @@
 @inject TaskFlow.Services.Activity.IActivityLogService Activity
 @{
     var setup = Context.Request.Query["setup"].ToString();
-    var inSetup = setup is "welcome" or "project" or "board" or "task";
+    var inSetup = setup is "welcome" or "team" or "project" or "board" or "task";
     var myBoards = Context.Request.Query["myBoards"] == "1";
     var searching = Context.Request.Query.ContainsKey("workQuery");
-    ViewData["Title"] = inSetup ? "Get started" : myBoards ? "My Boards" : searching ? "Search" : "Home";
+    ViewData["Title"] = inSetup ? "Get started" : myBoards ? "My Boards" : searching ? "Search" : "My Dashboard";
     if (inSetup && Guid.TryParse(Context.Request.Query["workspaceId"], out var workspaceId))
     {
         ViewData["ShellWorkspaceId"] = workspaceId;
     }
 }
 
-@if (inSetup)
+@if (setup == "welcome")
+{
+    <partial name="_Welcome" />
+}
+else if (inSetup)
 {
     <partial name="_Setup" />
 }

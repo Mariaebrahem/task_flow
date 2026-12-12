@@ -45,10 +45,6 @@
     <a class="skip-link" href="#content">Skip to content</a>
     @if (appShell)
     {
-        @if (ViewData["SetupContinueUrl"] is string setupContinueUrl)
-        {
-            <span hidden data-setup-completed="@controllerName" data-setup-next="@setupContinueUrl"></span>
-        }
         @if (!setupOnly)
         {
             <partial name="_AppNavigation" model="currentUser" />
@@ -72,23 +68,6 @@
                                 <a class="nav-link" asp-controller="Home" asp-action="Index" aria-current="@(onProduct ? "page" : null)">Product</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Note" asp-action="Index">
-                                    <i class="bi bi-journal-text" aria-hidden="true"></i> My notes
-                                </a>
-                            </li>
-                            <li class="nav-item dropdown">
-                                <button type="button" class="nav-link dropdown-toggle work-menu-toggle" data-bs-toggle="dropdown" aria-expanded="false">Work <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index">My workspaces</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects">My projects</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards</a></li>
-                                </ul>
-                            </li>
-                        }
-                        else
-                        {
-                            <li class="nav-item">
                                 @if (signedIn)
                                 {
                                     <a class="nav-link" asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards"
@@ -106,7 +85,11 @@
                                 <a class="nav-link" asp-controller="Home" asp-action="Index" asp-fragment="pricing">Pricing</a>
                             </li>
                         </ul>
-                        @if (!signedIn)
+                        @if (signedIn)
+                        {
+                            <a class="nav-link d-sm-none" href="@setupUrl">Get started</a>
+                        }
+                        else
                         {
                             <div class="nav-guest-actions d-lg-none">
                                 <a class="nav-link" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@setupUrl">Log in</a>
@@ -120,7 +103,7 @@
                     {
                         <div class="nav-account-tools">
                             <a class="nav-link nav-start" href="@setupUrl">Get started <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-                            <a class="nav-link d-none d-xl-inline-flex" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                            <a class="nav-link d-none d-xl-inline-flex" asp-controller="Dashboard" asp-action="Index">My Dashboard</a>
                             <div class="nav-inbox">
                                 @await Component.InvokeAsync("NotificationBadge")
                             </div>
@@ -145,7 +128,8 @@
                                     {
                                         <li><span class="dropdown-header">@accountName</span></li>
                                     }
-                                    <li><a class="dropdown-item d-xl-none" asp-controller="Dashboard" asp-action="Index">Dashboard</a></li>
+                                    <li><a class="dropdown-item d-xl-none" asp-controller="Dashboard" asp-action="Index">My Dashboard</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Note" asp-action="Index">My notes</a></li>
                                     <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index">My workspaces</a></li>
                                     <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a></li>
                                     <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects">My projects</a></li>
@@ -189,17 +173,6 @@
 
     @await RenderSectionAsync("Modals", required: false)
 
-    <footer class="site-footer">
-        <a class="footer-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
-            <img src="~/brand/taskflow-logo.png" asp-append-version="true" alt="TaskFlow" width="865" height="167" />
-        </a>
-        <nav aria-label="Footer">
-            <section aria-labelledby="footer-explore">
-                <h2 id="footer-explore">Explore</h2>
-                <a asp-controller="Home" asp-action="Index">Home</a>
-                <a asp-controller="Home" asp-action="Index" asp-fragment="work-map">Workflow map</a>
-                @if (!signedIn)
-                {
     @if (!accountShell && !appShell)
     {
         <footer class="site-footer">
@@ -222,7 +195,7 @@
                 </section>
                 <section aria-labelledby="footer-tools">
                     <h2 id="footer-tools">Tools</h2>
-                    <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                    <a asp-controller="Dashboard" asp-action="Index">My Dashboard</a>
                     <a asp-controller="Note" asp-action="Index">My notes</a>
                     <a asp-controller="Notification" asp-action="Index">Notifications</a>
                     <a asp-controller="AiBuilder" asp-action="Index">AI Builder</a>

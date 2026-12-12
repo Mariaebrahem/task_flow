@@ -49,34 +49,4 @@
         filter?.addEventListener("change", update);
         update();
     });
-
-    // The existing create actions redirect to Details after a successful save.
-    // Remember only which setup form was submitted, never its field values.
-    const setupKey = "taskflow-setup-step";
-    const setupResult = document.querySelector("[data-setup-completed]");
-    try {
-        const pending = JSON.parse(sessionStorage.getItem(setupKey));
-        if (pending?.until >= Date.now() && pending.step === setupResult?.dataset.setupCompleted
-            && pending.source === document.referrer) {
-            sessionStorage.removeItem(setupKey);
-            window.location.replace(setupResult.dataset.setupNext);
-        } else {
-            sessionStorage.removeItem(setupKey);
-        }
-    } catch {
-        // Setup links and the standard detail pages also work without storage.
-    }
-    document.querySelectorAll("[data-setup-submit]").forEach((form) => {
-        form.addEventListener("submit", () => {
-            try {
-                sessionStorage.setItem(setupKey, JSON.stringify({
-                    step: form.dataset.setupSubmit,
-                    source: window.location.href.split("#")[0],
-                    until: Date.now() + 120000
-                }));
-            } catch {
-                // The normal form submission still saves the item.
-            }
-        });
-    });
 })();

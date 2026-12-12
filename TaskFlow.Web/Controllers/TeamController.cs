@@ -65,6 +65,10 @@ public sealed class TeamController : Controller
             return NotFound();
         }
 
+        if (!WorkspaceManagementRules.CanEdit(workspace.Role))
+            return Forbid();
+
+        ViewData["WorkspaceName"] = workspace.Name;
         ViewData["WorkspaceId"] = workspaceId;
         return View(new CreateTeamViewModel());
     }
@@ -73,17 +77,18 @@ public sealed class TeamController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Guid workspaceId, CreateTeamViewModel model)
     {
-        if (!ModelState.IsValid)
-        {
-            ViewData["WorkspaceId"] = workspaceId;
-            return View(model);
-        }
-
         var userId = GetCurrentUserId();
         if (userId is null)
         {
             return Challenge();
         }
+
+        var workspace = await _workspaceService.GetWorkspaceAsync(workspaceId, userId);
+        if (workspace is null) return NotFound();
+        if (!WorkspaceManagementRules.CanEdit(workspace.Role)) return Forbid();
+        ViewData["WorkspaceName"] = workspace.Name;
+        ViewData["WorkspaceId"] = workspaceId;
+        if (!ModelState.IsValid) return View(model);
 
         var result = await _teamService.CreateTeamAsync(
             workspaceId,
@@ -94,7 +99,6 @@ public sealed class TeamController : Controller
         if (!result.Succeeded || result.TeamId is null)
         {
             ModelState.AddModelError(string.Empty, result.Error ?? "The team could not be created.");
-            ViewData["WorkspaceId"] = workspaceId;
             return View(model);
         }
 

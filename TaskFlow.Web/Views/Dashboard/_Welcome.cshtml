@@ -1,0 +1,67 @@
+@using System.Security.Claims
+@using TaskFlow.Services.Workspaces
+@inject IWorkspaceService Workspaces
+@{
+    var workspaces = await Workspaces.GetUserWorkspacesAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    var repeatedNames = workspaces.GroupBy(w => w.Name, StringComparer.OrdinalIgnoreCase)
+        .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+}
+<section class="setup-welcome" aria-labelledby="setup-heading">
+    <a class="app-side-brand setup-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow Home">
+        <partial name="_TaskFlowBrand" />
+    </a>
+    <h1 id="setup-heading">Where would you like to start?</h1>
+    <nav class="setup-actions" aria-label="Start here">
+        <a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-speedometer2"></i>My Dashboard</a>
+        <a asp-controller="Home" asp-action="Index"><i class="bi bi-house-door"></i>Home</a>
+        <a asp-controller="Note" asp-action="Index"><i class="bi bi-journal-text"></i>My Notes</a>
+    </nav>
+    <div class="setup-columns">
+        <section class="setup-card">
+            <h2>Create a workspace</h2>
+            <p>Open your new workspace right away. You can add teams and projects whenever you’re ready.</p>
+            <form asp-controller="Workspace" asp-action="Create" method="post">
+                <label for="workspace-name">Workspace name</label>
+                <input id="workspace-name" name="Name" required maxlength="150" placeholder="Design studio" />
+                <button class="btn btn-primary" type="submit">Create and open <i class="bi bi-arrow-right"></i></button>
+            </form>
+        </section>
+        <section class="setup-card">
+            <h2>My workspaces</h2>
+            @if (workspaces.Count == 0)
+            {
+                <p>Your workspaces will appear here when you create or join one.</p>
+            }
+            @foreach (var item in workspaces)
+            {
+                <div class="setup-space">
+                    <a asp-controller="Workspace" asp-action="Details" asp-route-id="@item.Id">
+                        <strong dir="auto">@item.Name</strong>
+                        @if (repeatedNames.Contains(item.Name))
+                        {
+                            <span dir="auto">@item.Description #@(item.Id.ToString("N")[..6])</span>
+                        }
+                        <small>@item.Role · Open workspace →</small>
+                    </a>
+                    @if (WorkspaceManagementRules.CanEdit(item.Role))
+                    {
+                        <a asp-controller="Team" asp-action="Create" asp-route-workspaceId="@item.Id">+ Create team</a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Team" asp-action="Index" asp-route-workspaceId="@item.Id">View teams</a>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+    <nav class="setup-destinations" aria-label="More places">
+        <a asp-controller="Workspace" asp-action="Index">Workspaces</a>
+        <a asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a>
+        <a asp-controller="Project" asp-action="MyProjects">Projects</a>
+        <a asp-controller="Dashboard" asp-action="Index" asp-route-myBoards="1">Boards</a>
+        <a asp-controller="Notification" asp-action="Index">Notifications</a>
+        <a asp-controller="Workspace" asp-action="Archived">Archived workspaces</a>
+        <a asp-controller="Project" asp-action="ArchivedProjects">Archived projects</a>
+    </nav>
+</section>

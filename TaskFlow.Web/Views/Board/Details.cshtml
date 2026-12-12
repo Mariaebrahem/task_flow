@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = Model.Name;
     ViewData["ShellProjectId"] = Model.ProjectId;
+    ViewData["ShellBoardId"] = Model.Id;
     var archiveTabs = (Url.Action("Details", new { id = Model.Id, Model.ProjectId })!, Url.Action("ArchivedTasks", new { boardId = Model.Id })!, false);
     var successMessage = TempData["SuccessMessage"] as string;
 
@@ -66,6 +67,7 @@
             <a asp-controller="TaskList"
                asp-action="Index"
                asp-route-projectId="@Model.ProjectId"
+               asp-route-boardId="@Model.Id"
                class="btn btn-outline-primary">
                 <i class="bi bi-list-ul"></i> List view
             </a>

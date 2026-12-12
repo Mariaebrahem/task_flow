@@ -46,6 +46,8 @@ public class TaskSearchResult
 {
     public Guid ProjectId { get; set; }
     public string ProjectName { get; set; } = string.Empty;
+    public Guid? BoardId { get; set; }
+    public string? BoardName { get; set; }
     public IReadOnlyList<TaskSearchRow> Rows { get; set; } = Array.Empty<TaskSearchRow>();
     public int TotalCount { get; set; }
     public int Page { get; set; }

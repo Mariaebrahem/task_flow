@@ -17,7 +17,7 @@ public sealed class TaskSearchService : ITaskSearchService
     }
 
     public async Task<TaskSearchResult?> SearchAsync(
-        Guid projectId, string userId, TaskSearchFilter filter)
+        Guid projectId, string userId, TaskSearchFilter filter, Guid? boardId = null)
     {
         if (projectId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
             return null;
@@ -39,6 +39,17 @@ public sealed class TaskSearchService : ITaskSearchService
             .Where(t => !t.IsArchived &&
                         !t.BoardColumn.Board.IsArchived &&
                         t.BoardColumn.Board.ProjectId == projectId);
+
+        string? boardName = null;
+        if (boardId.HasValue)
+        {
+            boardName = await _dbContext.Boards
+                .Where(b => b.ProjectId == projectId && b.Id == boardId && !b.IsArchived)
+                .Select(b => b.Name)
+                .SingleOrDefaultAsync();
+            if (boardName is null) return null;
+            query = query.Where(t => t.BoardColumn.BoardId == boardId);
+        }
 
         // Text (case-insensitive through the database collation).
         var text = filter.Text?.Trim();
@@ -184,7 +195,8 @@ public sealed class TaskSearchService : ITaskSearchService
 
         var columns = await _dbContext.BoardColumns
             .AsNoTracking()
-            .Where(c => c.Board.ProjectId == projectId && !c.Board.IsArchived)
+            .Where(c => c.Board.ProjectId == projectId && !c.Board.IsArchived &&
+                        (!boardId.HasValue || c.BoardId == boardId))
             .OrderBy(c => c.Board.Name).ThenBy(c => c.Position)
             .Select(c => new OptionItem
             {
@@ -197,6 +209,8 @@ public sealed class TaskSearchService : ITaskSearchService
         {
             ProjectId = project.Id,
             ProjectName = project.Name,
+            BoardId = boardId,
+            BoardName = boardName,
             TotalCount = total,
             Page = page,
             PageSize = PageSize,
