@@ -23,6 +23,7 @@ using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Notes;
 using TaskFlow.Web.Hubs;
 using TaskFlow.Web.Notifications;
+using TaskFlow.Web.Services;
 
 namespace TaskFlow.Web
 {
@@ -49,6 +50,7 @@ namespace TaskFlow.Web
             }
 
             builder.Services.AddSingleton<IWebhookSecretProtector, DataProtectionWebhookSecretProtector>();
+            builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
             builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
             builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
             builder.Services.AddScoped<INotificationService, NotificationService>();
