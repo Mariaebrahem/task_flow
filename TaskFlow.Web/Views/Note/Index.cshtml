@@ -12,13 +12,13 @@
      data-archive-url="@Url.Action("Archive", "Note")"
      data-delete-url="@Url.Action("Delete", "Note")">
 
-    <header class="overview-hero notes-hero">
-        <partial name="_GlassOrnaments" />
-        <div>
-            <h1>My notes</h1>
-            <p>Private notes that only you can see.</p>
+    <header class="tf-page-head notes-hero">
+        <div class="tf-page-head__text">
+            <p class="tf-eyebrow"><i class="bi bi-journal-text" aria-hidden="true"></i> Private space</p>
+            <h1 class="tf-page-title">My notes</h1>
+            <p class="tf-page-sub">Private notes that only you can see.</p>
         </div>
-        <div class="section-actions">
+        <div class="tf-page-actions">
             <button type="button" class="btn btn-primary" id="note-new" data-note-new>
                 <i class="bi bi-plus-lg" aria-hidden="true"></i> New note
             </button>

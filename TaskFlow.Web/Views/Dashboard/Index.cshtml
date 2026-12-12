@@ -1,192 +1,236 @@
 ﻿@model TaskFlow.Web.Models.DashboardViewModel
 @using TaskFlow.Data.Enums
+@inject Microsoft.AspNetCore.Identity.UserManager<TaskFlow.Data.Entities.ApplicationUser> Users
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Home";
 
-    string PriorityBadge(TaskPriority priority) => priority switch
-    {
-        TaskPriority.Critical => "text-bg-danger",
-        TaskPriority.High => "text-bg-warning",
-        TaskPriority.Medium => "text-bg-info",
-        _ => "text-bg-secondary"
-    };
-}
-
-@{
     var summary = Model.Summary;
+    var user = await Users.GetUserAsync(User);
+    var firstName = user?.FirstName;
+    if (string.IsNullOrWhiteSpace(firstName))
+    {
+        firstName = User.Identity?.Name ?? "there";
+    }
+    var now = DateTime.Now;
+    var greeting = now.Hour switch
+    {
+        < 12 => "Good morning",
+        < 18 => "Good afternoon",
+        _ => "Good evening"
+    };
+
+    string PriorityClass(TaskPriority priority) => priority switch
+    {
+        TaskPriority.Critical => "tf-badge--coral",
+        TaskPriority.High => "tf-badge--coral",
+        TaskPriority.Medium => "tf-badge--info",
+        _ => null
+    };
+
+    var boardTiles = Model.Projects.Take(4).ToList();
 }
 
-<div class="overview">
-    <header class="overview-hero">
-        <partial name="_GlassOrnaments" />
-        <div>
-            <h1>Dashboard</h1>
-            <p>See what’s assigned to you and how your projects are progressing.</p>
+<div class="tf-page">
+    <header class="tf-page-head">
+        <div class="tf-page-head__text">
+            <p class="tf-eyebrow"><i class="bi bi-sunrise" aria-hidden="true"></i> @now.ToString("dddd, d MMMM")</p>
+            <h1 class="tf-page-title">@greeting, <em>@firstName</em></h1>
+            <p class="tf-page-sub">Here’s what needs your attention across TaskFlow.</p>
         </div>
-        <div class="section-actions">
+        <div class="tf-page-actions">
             <a asp-controller="Project" asp-action="MyProjects" class="btn btn-primary">
                 My projects <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </a>
         </div>
     </header>
 
-    <dl class="overview-metrics" aria-label="Work summary">
-        <div>
+    <dl class="tf-stats" aria-label="Work summary">
+        <div class="tf-stat">
             <dt><i class="bi bi-folder2-open" aria-hidden="true"></i> Active projects</dt>
             <dd>@summary.ActiveProjects</dd>
         </div>
-        <div>
+        <div class="tf-stat">
             <dt><i class="bi bi-card-checklist" aria-hidden="true"></i> Open tasks</dt>
             <dd>@summary.OpenTasks</dd>
         </div>
-        <div class="@(summary.OverdueTasks > 0 ? "overview-metric-alert" : null)">
+        <div class="tf-stat @(summary.OverdueTasks > 0 ? "tf-stat--alert" : null)">
             <dt><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Overdue</dt>
             <dd>@summary.OverdueTasks</dd>
         </div>
-        <div>
+        <div class="tf-stat">
             <dt><i class="bi bi-calendar-event" aria-hidden="true"></i> Due today</dt>
             <dd>@summary.DueTodayTasks</dd>
         </div>
-        <div>
+        <div class="tf-stat">
             <dt><i class="bi bi-check2-circle" aria-hidden="true"></i> Completed</dt>
             <dd>@summary.CompletedTasks</dd>
         </div>
-        <div>
-            <dt><a asp-controller="Notification" asp-action="Index"><i class="bi bi-bell" aria-hidden="true"></i> Unread notifications</a></dt>
+        <div class="tf-stat">
+            <dt><a asp-controller="Notification" asp-action="Index"><i class="bi bi-bell" aria-hidden="true"></i> Unread</a></dt>
             <dd>@summary.UnreadNotifications</dd>
         </div>
     </dl>
 
-    <div class="row g-4">
-        <div class="col-lg-8">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <h2 class="h5 mb-0">My tasks</h2>
-                    <span class="small text-muted">@Model.MyTasks.Count open</span>
-                </div>
+    <div class="tf-grid tf-grid--main" style="margin-top: 1.35rem;">
+        <div class="tf-stack">
+            <section class="tf-card" aria-labelledby="dash-tasks-title">
+                <header class="tf-section-head">
+                    <h2 class="tf-section-title" id="dash-tasks-title">My open tasks</h2>
+                    <span class="tf-badge">@Model.MyTasks.Count open</span>
+                </header>
 
                 @if (Model.MyTasks.Count == 0)
                 {
-                    <div class="card-body text-center py-5">
-                        <i class="bi bi-check2-circle display-5 text-muted"></i>
-                        <p class="text-muted mt-3 mb-0">Nothing is assigned to you right now.</p>
+                    <div class="tf-empty">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                        <h2>Nothing assigned to you</h2>
+                        <p>When a task lands on your plate it will show up here.</p>
                     </div>
                 }
                 else
                 {
-                    <div class="table-responsive" tabindex="0" role="region" aria-label="Assigned tasks table">
-                        <table class="table align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Task</th>
-                                    <th scope="col">Project</th>
-                                    <th scope="col">Column</th>
-                                    <th scope="col">Priority</th>
-                                    <th scope="col">Due</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var task in Model.MyTasks)
-                                {
-                                    <tr>
-                                        <td>
-                                            <a asp-controller="Task"
-                                               asp-action="Details"
-                                               asp-route-id="@task.TaskId"
-                                               class="text-decoration-none">
-                                                @task.Title
-                                            </a>
-                                        </td>
-                                        <td>
-                                            <div>@task.ProjectName</div>
-                                            <small class="text-muted">@task.BoardName</small>
-                                        </td>
-                                        <td>@task.ColumnName</td>
-                                        <td>
-                                            <span class="badge @PriorityBadge(task.Priority)">
-                                                @task.Priority
-                                            </span>
-                                        </td>
-                                        <td class="@(task.IsOverdue ? "text-danger fw-semibold" : "")">
-                                            @(task.DueDate.HasValue
-                                                ? task.DueDate.Value.ToString("d")
-                                                : "—")
+                    <ul class="tf-list" role="list">
+                        @foreach (var task in Model.MyTasks)
+                        {
+                            <li>
+                                <a class="tf-taskrow" asp-controller="Task" asp-action="Details" asp-route-id="@task.TaskId">
+                                    <span class="tf-dot @(task.IsOverdue ? "tf-dot--overdue" : null)" aria-hidden="true"></span>
+                                    <span class="tf-taskrow__body">
+                                        <strong>@task.Title</strong>
+                                        <span>@task.ProjectName · @task.BoardName · @task.ColumnName</span>
+                                    </span>
+                                    <span class="tf-badge @PriorityClass(task.Priority)">@task.Priority</span>
+                                    <span class="tf-taskrow__due @(task.IsOverdue ? "tf-taskrow__due--overdue" : null)">
+                                        @if (task.IsOverdue)
+                                        {
+                                            <text>Overdue · </text>
+                                        }
+                                        @(task.DueDate.HasValue ? task.DueDate.Value.ToString("MMM d") : "No due date")
+                                    </span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
 
-                                            @if (task.IsOverdue)
-                                            {
-                                                <span class="badge text-bg-danger ms-1">Overdue</span>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+            <section aria-labelledby="dash-boards-title">
+                <header class="tf-section-head">
+                    <h2 class="tf-section-title" id="dash-boards-title">Boards you work on</h2>
+                    <a class="tf-section-link" asp-controller="Project" asp-action="MyProjects">View all</a>
+                </header>
+
+                @if (boardTiles.Count == 0)
+                {
+                    <div class="tf-empty">
+                        <i class="bi bi-kanban" aria-hidden="true"></i>
+                        <h2>No projects yet</h2>
+                        <p>Open a workspace to create your first project and board.</p>
+                        <a class="btn btn-primary btn-sm" asp-controller="Workspace" asp-action="Index">My workspaces</a>
                     </div>
                 }
-            </div>
+                else
+                {
+                    <div class="tf-grid tf-grid--2">
+                        @foreach (var project in boardTiles)
+                        {
+                            <a class="tf-boardtile" asp-controller="Project" asp-action="Details" asp-route-id="@project.ProjectId">
+                                <span class="tf-boardtile__kicker">@project.TeamName</span>
+                                <h3>@project.ProjectName</h3>
+                                <span class="tf-boardtile__meta">
+                                    <span>@project.CompletedTasks of @project.TotalTasks done</span>
+                                    <span>@project.CompletionPercent%</span>
+                                </span>
+                                <span class="tf-progress" role="progressbar" aria-label="@project.ProjectName completion"
+                                      aria-valuenow="@project.CompletionPercent" aria-valuemin="0" aria-valuemax="100">
+                                    <span style="width: @(project.CompletionPercent)%;"></span>
+                                </span>
+                            </a>
+                        }
+                    </div>
+                }
+            </section>
         </div>
 
-        <div class="col-lg-4">
-            <div class="card shadow-sm h-100">
-                <div class="card-header"><h2 class="h5 mb-0">Project progress</h2></div>
+        <div class="tf-stack">
+            <section class="tf-card" aria-labelledby="dash-projects-title">
+                <header class="tf-section-head">
+                    <h2 class="tf-section-title" id="dash-projects-title">Projects I manage</h2>
+                    <a class="tf-section-link" asp-controller="Project" asp-action="MyProjects">All projects</a>
+                </header>
 
                 @if (Model.Projects.Count == 0)
                 {
-                    <div class="card-body text-center py-5">
-                        <i class="bi bi-folder-x display-5 text-muted"></i>
-                        <p class="text-muted mt-3 mb-0">No projects you can open yet.</p>
-                    </div>
+                    <p class="tf-muted small mb-0">No projects you can open yet.</p>
                 }
                 else
                 {
-                    <div class="card-body">
+                    <div class="tf-stack" style="gap: 1rem;">
                         @foreach (var project in Model.Projects)
                         {
-                            <div class="overview-project">
-                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                    <div>
-                                        <a asp-controller="Project"
-                                           asp-action="Details"
-                                           asp-route-id="@project.ProjectId"
-                                           class="fw-semibold text-decoration-none">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-w-0">
+                                        <a class="fw-semibold text-decoration-none d-block text-truncate"
+                                           asp-controller="Project" asp-action="Details" asp-route-id="@project.ProjectId">
                                             @project.ProjectName
                                         </a>
-                                        <span class="badge text-bg-light border ms-1">@project.Status</span>
-                                        <div class="small text-muted">@project.TeamName</div>
+                                        <span class="small tf-muted">@project.TeamName · @project.Status</span>
                                     </div>
-
-                                    <div class="text-end small">
-                                        <div>@project.CompletedTasks / @project.TotalTasks</div>
-                                        @if (project.OverdueTasks > 0)
-                                        {
-                                            <div class="text-danger">@project.OverdueTasks overdue</div>
-                                        }
-                                        <div class="mt-1">
-                                            <a asp-controller="Dashboard"
-                                               asp-action="ProjectReport"
-                                               asp-route-id="@project.ProjectId"
-                                               class="text-decoration-none">
-                                                Report
-                                            </a>
-                                        </div>
-                                    </div>
+                                    <span class="small fw-semibold">@project.CompletionPercent%</span>
                                 </div>
-
-                                <div class="progress"
-                                     role="progressbar"
+                                <div class="tf-progress mt-2" role="progressbar"
                                      aria-label="@project.ProjectName completion"
-                                     aria-valuenow="@project.CompletionPercent"
-                                     aria-valuemin="0"
-                                     aria-valuemax="100"
-                                     style="height: 8px;">
-                                    <div class="progress-bar"
-                                         style="width: @(project.CompletionPercent)%;"></div>
+                                     aria-valuenow="@project.CompletionPercent" aria-valuemin="0" aria-valuemax="100">
+                                    <span style="width: @(project.CompletionPercent)%;"></span>
+                                </div>
+                                <div class="d-flex flex-wrap justify-content-between gap-2 mt-2 small tf-muted">
+                                    <span>@project.CompletedTasks / @project.TotalTasks tasks</span>
+                                    @if (project.OverdueTasks > 0)
+                                    {
+                                        <span class="text-danger fw-semibold">@project.OverdueTasks overdue</span>
+                                    }
+                                    <a asp-controller="Dashboard" asp-action="ProjectReport" asp-route-id="@project.ProjectId">Report</a>
                                 </div>
                             </div>
                         }
                     </div>
                 }
-            </div>
+            </section>
+
+            <section class="tf-card" aria-labelledby="dash-focus-title">
+                <h2 class="tf-section-title mb-3" id="dash-focus-title">Today at a glance</h2>
+                <ul class="tf-list" role="list">
+                    <li>
+                        <a class="tf-taskrow" asp-controller="Notification" asp-action="Index">
+                            <span class="tf-dot" aria-hidden="true"></span>
+                            <span class="tf-taskrow__body"><strong>Unread notifications</strong><span>Assignments and updates</span></span>
+                            <span class="tf-taskrow__due">@summary.UnreadNotifications</span>
+                        </a>
+                    </li>
+                    <li>
+                        <span class="tf-taskrow">
+                            <span class="tf-dot tf-dot--overdue" aria-hidden="true"></span>
+                            <span class="tf-taskrow__body"><strong>Due this week</strong><span>Across your open work</span></span>
+                            <span class="tf-taskrow__due">@summary.DueThisWeekTasks</span>
+                        </span>
+                    </li>
+                    <li>
+                        <a class="tf-taskrow" asp-controller="Note" asp-action="Index">
+                            <span class="tf-dot" aria-hidden="true"></span>
+                            <span class="tf-taskrow__body"><strong>My notes</strong><span>Private to you</span></span>
+                            <i class="bi bi-arrow-right tf-muted" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="tf-taskrow" asp-controller="Workspace" asp-action="Index">
+                            <span class="tf-dot" aria-hidden="true"></span>
+                            <span class="tf-taskrow__body"><strong>My workspaces</strong><span>Teams and people</span></span>
+                            <i class="bi bi-arrow-right tf-muted" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                </ul>
+            </section>
         </div>
     </div>
 </div>

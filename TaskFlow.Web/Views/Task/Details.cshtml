@@ -34,10 +34,9 @@
         @await Component.InvokeAsync("Breadcrumbs", new { boardColumnId = Model.BoardColumnId, current = Model.Title })
     }
 
-    <header class="section-banner mb-4">
-        <partial name="_GlassOrnaments" />
-        <div>
-            <p class="section-type"><i class="bi bi-card-checklist" aria-hidden="true"></i> In list · @Model.ColumnName</p>
+    <header class="tf-page-head">
+        <div class="tf-page-head__text">
+            <p class="tf-eyebrow"><i class="bi bi-card-checklist" aria-hidden="true"></i> In list · @Model.ColumnName</p>
             @if (Model.CanEdit)
             {
                 <form asp-action="Edit" method="post" class="task-title-editor">
@@ -59,7 +58,7 @@
                 <h1 class="h2 mb-0">@Model.Title</h1>
             }
         </div>
-        <div class="section-actions">
+        <div class="tf-page-actions">
             <a asp-controller="Board" asp-action="Details" asp-route-id="@Model.BoardId" class="btn btn-outline-primary">Open board</a>
             <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@Model.ProjectId" class="btn btn-outline-primary">Project tasks</a>
         </div>

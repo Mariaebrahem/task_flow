@@ -2,28 +2,28 @@
 @using TaskFlow.Data.Enums
 @{
     ViewData["Title"] = Model.Name;
+    var activeMemberCount = Model.Members.Count(member => member.IsActive);
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { workspaceId = Model.Id })
-<header class="section-banner mb-4">
-    <partial name="_GlassOrnaments" />
-    <div>
-        <p class="section-type"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Workspace</p>
-        <h1 class="h2 mb-1">@Model.Name</h1>
+<header class="tf-page-head">
+    <div class="tf-page-head__text">
+        <p class="tf-eyebrow"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Workspace</p>
+        <h1 class="tf-page-title">@Model.Name</h1>
         @if (!string.IsNullOrWhiteSpace(Model.Description))
         {
-            <p class="text-muted mb-0">@Model.Description</p>
+            <p class="tf-page-sub">@Model.Description</p>
         }
-        <span class="badge text-bg-primary mt-2">@Model.CurrentUserRole</span>
+        <div class="tf-row mt-2"><span class="tf-badge">@Model.CurrentUserRole</span></div>
     </div>
-    <div class="section-actions">
+    <div class="tf-page-actions">
         <a asp-controller="Team" asp-action="Index" asp-route-workspaceId="@Model.Id" class="btn btn-primary">View teams <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         <a href="#workspace-members" class="btn btn-outline-secondary">Members</a>
 
         @if (Model.CanEdit)
         {
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
-                <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+                <i class="bi bi-pencil" aria-hidden="true"></i> Edit
             </a>
         }
 
@@ -34,7 +34,7 @@
                asp-action="Workspace"
                asp-route-id="@Model.Id"
                class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-clock-history me-1"></i>Activity
+                <i class="bi bi-clock-history" aria-hidden="true"></i> Activity
             </a>
         }
 
@@ -66,9 +66,21 @@
     </div>
 }
 
-<div class="section-shortcut mb-4">
-    <a asp-controller="Project" asp-action="MyProjects" asp-route-workspaceId="@Model.Id" class="section-link">
-        <i class="bi bi-folder2-open" aria-hidden="true"></i> Projects in this workspace
+<div class="tf-quick-links">
+    <a asp-controller="Project" asp-action="MyProjects" asp-route-workspaceId="@Model.Id" class="tf-card tf-quick-link">
+        <span class="tf-quick-link__icon"><i class="bi bi-folder2-open" aria-hidden="true"></i></span>
+        <span><strong>Projects</strong><small>Browse work in this workspace</small></span>
+        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+    </a>
+    <a asp-controller="Team" asp-action="Index" asp-route-workspaceId="@Model.Id" class="tf-card tf-quick-link">
+        <span class="tf-quick-link__icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+        <span><strong>Teams</strong><small>People and their projects</small></span>
+        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+    </a>
+    <a href="#workspace-members" class="tf-card tf-quick-link">
+        <span class="tf-quick-link__icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
+        <span><strong>Members</strong><small>Manage workspace access</small></span>
+        <i class="bi bi-arrow-down" aria-hidden="true"></i>
     </a>
 </div>
 
@@ -87,7 +99,7 @@
             </div>
 
             <span class="badge text-bg-secondary">
-                @Model.Members.Count(member => member.IsActive) members
+                @activeMemberCount @(activeMemberCount == 1 ? "member" : "members")
             </span>
         </div>
     </div>
@@ -187,18 +199,24 @@
                     <tbody>
                         @foreach (var member in Model.Members)
                         {
-                            <tr>
+                            <tr class="@(member.IsCurrentUser ? "is-current-user" : null)">
                                 <td>
-                                    <div class="fw-semibold">
-                                        @member.DisplayName
-                                        @if (member.IsCurrentUser)
-                                        {
-                                            <span class="badge text-bg-light border ms-1">You</span>
-                                        }
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="tf-avatar" aria-hidden="true">@(string.IsNullOrWhiteSpace(member.DisplayName) ? "?" : member.DisplayName[..1].ToUpperInvariant())</span>
+                                        <span>
+                                            <strong class="tf-member__name">
+                                                @member.DisplayName
+                                                @if (member.IsCurrentUser)
+                                                {
+                                                    <span class="tf-you-badge">You</span>
+                                                }
+                                            </strong>
+                                            @if (!string.Equals(member.DisplayName, member.Email, StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <small class="tf-muted">@member.Email</small>
+                                            }
+                                        </span>
                                     </div>
-                                    <small class="text-muted">
-                                        @member.Email
-                                    </small>
                                 </td>
 
                                 <td>

@@ -329,7 +329,8 @@ public sealed class ProjectService : IProjectService
                 Email = member.User.Email ?? string.Empty,
                 Role = member.Role,
                 IsActive = member.IsActive,
-                JoinedAt = member.JoinedAt
+                JoinedAt = member.JoinedAt,
+                IsCurrentUser = member.UserId == userId
             })
             .ToListAsync();
     }

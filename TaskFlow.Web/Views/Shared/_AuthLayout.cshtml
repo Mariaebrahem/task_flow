@@ -1,0 +1,53 @@
+@{
+    var title = ViewData["Title"]?.ToString() ?? "TaskFlow";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@title - TaskFlow</title>
+    <meta name="theme-color" content="#0b1428" />
+    <link rel="icon" type="image/svg+xml" href="~/brand/taskflow-mark.svg" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/brand/taskflow-symbol.png" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/TaskFlow.Web.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/taskflow-ui.css" asp-append-version="true" />
+</head>
+<body class="tf-auth">
+    <a class="skip-link" href="#content">Skip to content</a>
+    <div class="tf-auth-shell">
+        <aside class="tf-auth__visual" aria-label="TaskFlow introduction">
+            <a class="tf-brand" asp-controller="Home" asp-action="Index" aria-label="Back to TaskFlow home">
+                <span class="tf-brand__mark"><partial name="_BrandMark" /></span>
+                <span>TaskFlow</span>
+            </a>
+            <div class="tf-auth__visual-body">
+                <h1>See the work.<br />Move it forward.</h1>
+                <p>Give every task a home, an owner, and a next step. Bring your team’s work together on one calm, shared board.</p>
+                <div class="tf-auth__quote">
+                    “The board finally shows what we are actually working on.”
+                    <strong>One place for workspaces, projects and tasks.</strong>
+                </div>
+            </div>
+            <p class="small mb-0" style="color:#fffaf166">Work, in motion.</p>
+        </aside>
+
+        <main class="tf-auth__panel" id="content" tabindex="-1">
+            <div class="tf-auth__card">
+                @RenderBody()
+                <a class="tf-auth__back" asp-controller="Home" asp-action="Index">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to TaskFlow
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

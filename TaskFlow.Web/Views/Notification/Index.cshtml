@@ -1,87 +1,155 @@
 ﻿@model TaskFlow.Web.Models.NotificationListViewModel
 @{
     ViewData["Title"] = "Notifications";
+    var today = DateTime.Today;
+    string GroupFor(DateTime created)
+    {
+        var date = created.ToLocalTime().Date;
+        if (date == today) return "Today";
+        if (date == today.AddDays(-1)) return "Yesterday";
+        return "Earlier";
+    }
+    var currentGroup = string.Empty;
 }
 
-<div class="overview">
-    <header class="overview-hero">
-        <partial name="_GlassOrnaments" />
-        <div>
-            <h1>Notifications</h1>
-            <p>@(Model.UnreadCount == 0 ? "You’re all caught up." : $"{Model.UnreadCount} unread")</p>
+<div class="tf-page">
+    <header class="tf-page-head">
+        <div class="tf-page-head__text">
+            <p class="tf-eyebrow"><i class="bi bi-bell" aria-hidden="true"></i> Inbox</p>
+            <h1 class="tf-page-title">Notifications</h1>
+            <p class="tf-page-sub">@(Model.UnreadCount == 0 ? "You’re all caught up." : $"{Model.UnreadCount} unread · assignments and updates in one place.")</p>
         </div>
-
-        @if (Model.UnreadCount > 0)
-        {
-            <form asp-controller="Notification" asp-action="MarkAllRead" method="post">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
-                </button>
-            </form>
-        }
+        <div class="tf-page-actions">
+            @if (Model.UnreadCount > 0)
+            {
+                <form asp-controller="Notification" asp-action="MarkAllRead" method="post">
+                    <button type="submit" class="btn btn-outline-secondary">
+                        <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
+                    </button>
+                </form>
+            }
+        </div>
     </header>
+
+    @if (Model.Items.Count > 0)
+    {
+        <div class="tf-tabs" role="tablist" aria-label="Notification filters">
+            <button type="button" role="tab" class="is-active" aria-selected="true" data-notification-tab="all">
+                All <span class="tf-count">@Model.Items.Count</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-notification-tab="unread">
+                Unread <span class="tf-count">@Model.UnreadCount</span>
+            </button>
+        </div>
+    }
 
     @if (Model.Items.Count == 0)
     {
-        <div class="card">
-            <div class="card-body text-center py-5">
-                <i class="bi bi-bell-slash display-5 text-muted" aria-hidden="true"></i>
-                <p class="text-muted mt-3 mb-0">Assignments and updates will appear here.</p>
-            </div>
+        <div class="tf-empty">
+            <i class="bi bi-bell-slash" aria-hidden="true"></i>
+            <h2>No notifications yet</h2>
+            <p>Assignments and updates will appear here.</p>
         </div>
     }
     else
     {
-        <ul class="inbox-list" aria-label="Notifications">
+        <div id="notification-feed">
             @foreach (var item in Model.Items)
             {
-                <li class="inbox-item @(item.IsRead ? null : "inbox-item-unread")">
-                    <span class="inbox-icon" aria-hidden="true">
+                var group = GroupFor(item.CreatedAt);
+                if (group != currentGroup)
+                {
+                    currentGroup = group;
+                    <h2 class="tf-notification-group">@group</h2>
+                }
+
+                <article class="tf-notification @(item.IsRead ? null : "is-unread")"
+                         data-notification-item data-read="@(item.IsRead ? "true" : "false")">
+                    <span class="tf-notification__icon" aria-hidden="true">
                         <i class="bi @(item.IsRead ? "bi-bell" : "bi-bell-fill")"></i>
                     </span>
-                    <div class="inbox-message">
-                        <div class="inbox-meta">
+                    <div class="tf-notification__body">
+                        <p class="tf-notification__meta">
                             <span>@NotificationTypeLabels.For(item.Type)</span>
                             @if (!item.IsRead)
                             {
-                                <span class="inbox-unread-label">Unread</span>
+                                <span class="tf-badge tf-badge--coral">Unread</span>
                             }
                             <time datetime="@item.CreatedAt.ToString("O")">@item.CreatedAt.ToLocalTime().ToString("g")</time>
-                        </div>
-                        <h2 class="h6 mb-1">
+                        </p>
+                        <h3>
                             @if (!string.IsNullOrWhiteSpace(item.ActionUrl))
                             {
-                                <a asp-controller="Notification" asp-action="Open" asp-route-id="@item.Id" class="text-reset text-decoration-none">@item.Title</a>
+                                <a asp-controller="Notification" asp-action="Open" asp-route-id="@item.Id">@item.Title</a>
                             }
                             else
                             {
                                 @item.Title
                             }
-                        </h2>
-                        <p class="mb-0">@item.Message</p>
+                        </h3>
+                        <p class="tf-notification__message">@item.Message</p>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(item.ActionUrl) || !item.IsRead)
                     {
-                        <div class="inbox-actions">
+                        <div class="tf-notification__actions">
                             @if (!string.IsNullOrWhiteSpace(item.ActionUrl))
                             {
-                                <a asp-controller="Notification" asp-action="Open" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary" aria-label="Open: @item.Title">
+                                <a asp-controller="Notification" asp-action="Open" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary" aria-label="Open: @item.Title">
                                     Open <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
                                 </a>
                             }
-
                             @if (!item.IsRead)
                             {
                                 <form asp-controller="Notification" asp-action="MarkRead" asp-route-id="@item.Id" method="post">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Mark as read: @item.Title">
-                                        Mark read
-                                    </button>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Mark as read: @item.Title">Mark read</button>
                                 </form>
                             }
                         </div>
                     }
-                </li>
+                </article>
             }
-        </ul>
+            <p class="tf-empty" id="notification-filter-empty" hidden>
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <span>No unread notifications.</span>
+            </p>
+        </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const tabs = Array.from(document.querySelectorAll('[data-notification-tab]'));
+            const items = Array.from(document.querySelectorAll('[data-notification-item]'));
+            const groups = Array.from(document.querySelectorAll('.tf-notification-group'));
+            const empty = document.getElementById('notification-filter-empty');
+            if (!tabs.length) return;
+
+            function setTab(name) {
+                tabs.forEach(tab => {
+                    const active = tab.dataset.notificationTab === name;
+                    tab.classList.toggle('is-active', active);
+                    tab.setAttribute('aria-selected', String(active));
+                });
+                let visible = 0;
+                items.forEach(item => {
+                    const show = name === 'all' || item.dataset.read === 'false';
+                    item.hidden = !show;
+                    if (show) visible += 1;
+                });
+                groups.forEach(group => {
+                    let next = group.nextElementSibling;
+                    let hasVisible = false;
+                    while (next && !next.classList.contains('tf-notification-group')) {
+                        if (next.matches('[data-notification-item]') && !next.hidden) { hasVisible = true; break; }
+                        next = next.nextElementSibling;
+                    }
+                    group.hidden = !hasVisible;
+                });
+                if (empty) empty.hidden = visible > 0;
+            }
+
+            tabs.forEach(tab => tab.addEventListener('click', () => setTab(tab.dataset.notificationTab)));
+        })();
+    </script>
+}

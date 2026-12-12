@@ -5,13 +5,13 @@
 }
 
 @await Component.InvokeAsync("Breadcrumbs", new { workspaceId = Model.WorkspaceId, current = ViewData["Title"] })
-<header class="section-banner mb-4">
-    <partial name="_GlassOrnaments" />
-    <div>
-        <h1 class="h2 mb-1">@ViewData["Title"]</h1>
-        <p class="text-muted mb-0">@(browseArchivedProjects ? $"Choose a team in {Model.WorkspaceName} to see its archived projects." : $"Teams in {Model.WorkspaceName}.")</p>
+<header class="tf-page-head">
+    <div class="tf-page-head__text">
+        <p class="tf-eyebrow"><i class="bi bi-people" aria-hidden="true"></i> @Model.WorkspaceName</p>
+        <h1 class="tf-page-title">@ViewData["Title"]</h1>
+        <p class="tf-page-sub">@(browseArchivedProjects ? $"Choose a team in {Model.WorkspaceName} to see its archived projects." : $"Teams in {Model.WorkspaceName}.")</p>
     </div>
-    <div class="section-actions">
+    <div class="tf-page-actions">
         @if (!browseArchivedProjects && Model.CanViewArchived)
         {
             <a asp-action="Archived" asp-route-workspaceId="@Model.WorkspaceId" class="archive-entry">
@@ -20,7 +20,7 @@
         }
         @if (browseArchivedProjects)
         {
-            <a asp-controller="Workspace" asp-action="Index" asp-route-browse="project-archive" class="btn btn-outline-primary">Change workspace</a>
+            <a asp-controller="Workspace" asp-action="Index" asp-route-browse="project-archive" class="btn btn-outline-secondary">Change workspace</a>
         }
         else
         {
@@ -47,53 +47,50 @@
 
 @if (Model.Teams.Count == 0)
 {
-    <div class="card border-0 shadow-sm">
-        <div class="card-body text-center py-5">
-            <h2 class="h4">No teams yet</h2>
-            @if (browseArchivedProjects)
-            {
-                <p class="text-muted mb-0">There are no active teams with a project archive you can open here.</p>
-            }
-            else
-            {
-                <p class="text-muted">Create a team to organize people and projects in this workspace.</p>
-                <a asp-action="Create" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-primary">Create team</a>
-            }
-        </div>
+    <div class="tf-empty">
+        <i class="bi bi-people" aria-hidden="true"></i>
+        <h2>No teams yet</h2>
+        @if (browseArchivedProjects)
+        {
+            <p>There are no active teams with a project archive you can open here.</p>
+        }
+        else
+        {
+            <p>Create a team to organize people and projects in this workspace.</p>
+            <a asp-action="Create" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-primary">Create team</a>
+        }
     </div>
 }
 else
 {
-    <div class="row g-4">
+    <div class="tf-grid tf-grid--3">
         @foreach (var team in Model.Teams)
         {
-            <div class="col-12 col-md-6 col-lg-4">
-                <div class="card glass-card h-100">
-                    <div class="card-body d-flex flex-column">
-                        <h2 class="h5">@team.Name</h2>
-                        @if (!string.IsNullOrWhiteSpace(team.Description))
-                        {
-                            <p class="text-muted">@team.Description</p>
-                        }
-                        <div class="section-actions justify-content-between mt-auto">
-                            @if (team.CurrentUserRole is not null)
-                            {
-                                <span class="badge text-bg-secondary">@team.CurrentUserRole</span>
-                            }
-                            @if (!browseArchivedProjects)
-                            {
-                                <a asp-action="Details" asp-route-id="@team.Id" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-primary">Open team</a>
-                            }
-                            else
-                            {
-                                <a asp-controller="Project" asp-action="Archived" asp-route-teamId="@team.Id" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-primary">
-                                    <i class="bi bi-archive" aria-hidden="true"></i> View archived projects
-                                </a>
-                            }
-                        </div>
-                    </div>
+            <article class="tf-card tf-workspace-card">
+                <div class="tf-workspace-card__top">
+                    <span class="tf-workspace-card__icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+                    @if (team.CurrentUserRole is not null)
+                    {
+                        <span class="tf-badge">@team.CurrentUserRole</span>
+                    }
                 </div>
-            </div>
+                <h2 class="tf-workspace-card__name">@team.Name</h2>
+                <p class="tf-workspace-card__desc">
+                    @(string.IsNullOrWhiteSpace(team.Description) ? "People and projects working together." : team.Description)
+                </p>
+                <div class="tf-workspace-card__foot">
+                    @if (!browseArchivedProjects)
+                    {
+                        <a asp-action="Details" asp-route-id="@team.Id" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-secondary btn-sm">Open team</a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Project" asp-action="Archived" asp-route-teamId="@team.Id" asp-route-workspaceId="@Model.WorkspaceId" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-archive" aria-hidden="true"></i> View archived projects
+                        </a>
+                    }
+                </div>
+            </article>
         }
     </div>
 }

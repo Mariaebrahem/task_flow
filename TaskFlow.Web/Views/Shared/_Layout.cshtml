@@ -3,20 +3,44 @@
     var signedIn = User.Identity?.IsAuthenticated == true;
     var currentUser = signedIn ? await Users.GetUserAsync(User) : null;
     var accountName = $"{currentUser?.FirstName} {currentUser?.LastName}".Trim();
-    var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : null;
+    if (accountName.Length == 0 && currentUser is not null)
+    {
+        accountName = currentUser.UserName ?? currentUser.Email ?? "Your account";
+    }
+    var email = currentUser?.Email ?? currentUser?.UserName ?? string.Empty;
+    var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : "T";
     var picture = currentUser?.ProfilePictureUrl;
-    var controllerName = ViewContext.RouteData.Values["controller"]?.ToString();
     var localPicture = !string.IsNullOrWhiteSpace(picture) && Url.IsLocalUrl(picture);
+    var controllerName = ViewContext.RouteData.Values["controller"]?.ToString();
+    var actionName = ViewContext.RouteData.Values["action"]?.ToString();
     var showChat = signedIn && controllerName != "AiBuilder";
+    var pageTitle = ViewData["Title"]?.ToString();
+    if (string.IsNullOrWhiteSpace(pageTitle))
+    {
+        pageTitle = controllerName ?? "TaskFlow";
+    }
+    var roles = signedIn && currentUser is not null ? await Users.GetRolesAsync(currentUser) : Array.Empty<string>();
+    var roleLabel = roles.Count > 0 ? roles[0] : "Member";
+
+    bool Active(params string[] controllers) =>
+        controllers.Any(name => string.Equals(name, controllerName, StringComparison.OrdinalIgnoreCase));
+
+    var homeActive = Active("Dashboard");
+    var workspacesActive = Active("Workspace", "Team");
+    var projectsActive = Active("Project", "Board", "Task", "TaskList");
+    var notesActive = Active("Note");
+    var notificationsActive = Active("Notification");
+    var aiActive = Active("AiBuilder");
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - TaskFlow</title>
-    <link rel="icon" type="image/png" href="~/brand/taskflow-symbol.png" asp-append-version="true" />
-    <script type="importmap"></script>
+    <title>@pageTitle - TaskFlow</title>
+    <meta name="theme-color" content="#14213d" />
+    <link rel="icon" type="image/svg+xml" href="~/brand/taskflow-mark.svg" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/brand/taskflow-symbol.png" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/TaskFlow.Web.styles.css" asp-append-version="true" />
@@ -24,156 +48,232 @@
     <link rel="stylesheet" href="~/css/select-menu.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/product-ui.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/notes.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/taskflow-ui.css" asp-append-version="true" />
 </head>
-<body class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "landing-page" : "product-page")">
+<body class="@(signedIn ? "tf-app" : "tf-public")">
     <a class="skip-link" href="#content">Skip to content</a>
-    <header>
-        <nav class="navbar navbar-expand-lg navbar-dark workspace-nav" aria-label="Main navigation">
-            <div class="container-fluid workspace-nav-inner">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
-                    <img src="~/brand/taskflow-symbol.png" asp-append-version="true" width="44" height="44" alt="" />
-                    <span>TaskFlow</span>
-                </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navigation" aria-controls="navigation"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div id="navigation" class="navbar-collapse collapse">
-                    <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-lg-1">
-                        @if (signedIn)
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Note" asp-action="Index">
-                                    <i class="bi bi-journal-text" aria-hidden="true"></i> My notes
-                                </a>
-                            </li>
-                            <li class="nav-item dropdown">
-                                <button type="button" class="nav-link dropdown-toggle work-menu-toggle" data-bs-toggle="dropdown" aria-expanded="false">Work <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index">My workspaces</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects">My projects</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards</a></li>
-                                </ul>
-                            </li>
-                        }
-                        else
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Account" asp-action="Login">Log in</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link entry-link" asp-controller="Account" asp-action="Register">Register</a>
-                            </li>
-                        }
-                    </ul>
+
+    @if (signedIn)
+    {
+        <div class="tf-shell">
+            <aside class="tf-sidebar" id="app-sidebar" data-sidebar aria-label="Primary navigation">
+                <div class="tf-sidebar__head">
+                    <a class="tf-brand" asp-controller="Dashboard" asp-action="Index" aria-label="TaskFlow home">
+                        <span class="tf-brand__mark"><partial name="_BrandMark" /></span>
+                        <span class="tf-sidebar__text">TaskFlow</span>
+                    </a>
+                    <button class="tf-iconbtn tf-sidebar__collapse" type="button" data-sidebar-collapse
+                            aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar">
+                        <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+                    </button>
+                    <button class="tf-iconbtn tf-sidebar__close" type="button" data-sidebar-close aria-label="Close menu">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
                 </div>
-                @if (signedIn)
-                {
-                    <div class="nav-account-tools">
-                        <div class="nav-inbox">
+
+                <a class="tf-workspace-chip" asp-controller="Workspace" asp-action="Index">
+                    <span class="tf-workspace-chip__copy">
+                        <span>Workspace</span>
+                        <strong>Your workspaces</strong>
+                    </span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </a>
+
+                <nav aria-label="Main">
+                    <div class="tf-sidenav__label">Workspace</div>
+                    <div class="tf-sidenav">
+                        <a asp-controller="Dashboard" asp-action="Index" aria-current="@(homeActive ? "page" : null)">
+                            <i class="bi bi-house-door" aria-hidden="true"></i><span class="tf-sidebar__text">Home</span>
+                        </a>
+                        <a asp-controller="Workspace" asp-action="Index" aria-current="@(workspacesActive ? "page" : null)">
+                            <i class="bi bi-people" aria-hidden="true"></i><span class="tf-sidebar__text">My workspaces</span>
+                        </a>
+                        <a asp-controller="Project" asp-action="MyProjects" aria-current="@(projectsActive ? "page" : null)">
+                            <i class="bi bi-folder2-open" aria-hidden="true"></i><span class="tf-sidebar__text">My projects</span>
+                        </a>
+                        <a asp-controller="Note" asp-action="Index" aria-current="@(notesActive ? "page" : null)">
+                            <i class="bi bi-journal-text" aria-hidden="true"></i><span class="tf-sidebar__text">My notes</span>
+                        </a>
+                    </div>
+
+                    <div class="tf-sidenav__label">Track work</div>
+                    <div class="tf-sidenav">
+                        <a asp-controller="Notification" asp-action="Index" aria-current="@(notificationsActive ? "page" : null)">
+                            <i class="bi bi-bell" aria-hidden="true"></i><span class="tf-sidebar__text">Notifications</span>
+                        </a>
+                        <a asp-controller="AiBuilder" asp-action="Index" aria-current="@(aiActive ? "page" : null)">
+                            <i class="bi bi-stars" aria-hidden="true"></i><span class="tf-sidebar__text">AI builder</span>
+                        </a>
+                    </div>
+                </nav>
+
+                <div class="tf-sidebar__foot">
+                    <div class="tf-userchip">
+                        <span class="tf-avatar" aria-hidden="true">
+                            @if (localPicture)
+                            {
+                                <img src="@Url.Content(picture!)" alt="" />
+                            }
+                            else
+                            {
+                                @initial
+                            }
+                        </span>
+                        <span class="tf-userchip__text">
+                            <strong>@accountName</strong>
+                            <span>@roleLabel</span>
+                        </span>
+                    </div>
+                    <form asp-controller="Account" asp-action="Logout" method="post">
+                        <button type="submit" class="tf-sidebar__logout">
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                            <span>Log out</span>
+                        </button>
+                    </form>
+                </div>
+            </aside>
+
+            <button class="tf-drawer-backdrop" type="button" data-sidebar-backdrop aria-label="Close navigation"></button>
+
+            <div class="tf-main">
+                <header class="tf-topbar">
+                    <button class="tf-iconbtn tf-iconbtn--ghost tf-topbar__menu" type="button" data-sidebar-open
+                            aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation">
+                        <i class="bi bi-list" aria-hidden="true"></i>
+                    </button>
+
+                    <div class="tf-topbar__crumbs">
+                        <span>TaskFlow</span>
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        <strong>@pageTitle</strong>
+                    </div>
+
+                    <button class="tf-topbar__search" type="button" data-command-open aria-label="Search TaskFlow">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <span>Search</span>
+                        <kbd>Ctrl K</kbd>
+                    </button>
+
+                    <div class="tf-topbar__actions">
+                        <div class="tf-topbar__bell">
                             @await Component.InvokeAsync("NotificationBadge")
                         </div>
-                        <div class="dropdown">
-                            <button type="button" class="account-avatar" data-bs-toggle="dropdown"
-                                    aria-expanded="false" aria-label="Account menu" title="@accountName">
-                                @if (localPicture)
-                                {
-                                    <img src="@Url.Content(picture!)" alt="" />
-                                }
-                                else if (initial is not null)
-                                {
-                                    <span aria-hidden="true">@initial</span>
-                                }
-                                else
-                                {
-                                    <i class="bi bi-person" aria-hidden="true"></i>
-                                }
+
+                        <div class="tf-create" data-create>
+                            <button class="btn btn-primary" type="button" data-create-toggle
+                                    aria-haspopup="menu" aria-expanded="false">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i><span>Create</span>
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                @if (accountName.Length > 0)
-                                {
-                                    <li><span class="dropdown-header">@accountName</span></li>
-                                }
-                                <li>
-                                    <form asp-controller="Account" asp-action="Logout" method="post">
-                                        <button type="submit" class="dropdown-item">Log out</button>
-                                    </form>
-                                </li>
-                            </ul>
+                            <div class="tf-create__menu" role="menu" aria-label="Create">
+                                <a role="menuitem" asp-controller="Workspace" asp-action="Create">
+                                    <i class="bi bi-grid-1x2" aria-hidden="true"></i> New workspace
+                                </a>
+                                <a role="menuitem" asp-controller="Workspace" asp-action="Index">
+                                    <i class="bi bi-folder2-open" aria-hidden="true"></i> Choose a team to add a project
+                                </a>
+                                <a role="menuitem" asp-controller="Project" asp-action="MyProjects">
+                                    <i class="bi bi-kanban" aria-hidden="true"></i> Open boards
+                                </a>
+                                <a role="menuitem" asp-controller="Note" asp-action="Index">
+                                    <i class="bi bi-journal-plus" aria-hidden="true"></i> Write a note
+                                </a>
+                                <a role="menuitem" asp-controller="AiBuilder" asp-action="Index">
+                                    <i class="bi bi-stars" aria-hidden="true"></i> Ask the AI builder
+                                </a>
+                            </div>
                         </div>
                     </div>
-                }
+                </header>
+
+                <main id="content" class="tf-content" tabindex="-1">
+                    @RenderBody()
+                </main>
             </div>
+        </div>
+
+        <nav class="tf-mobile-nav" aria-label="Quick navigation">
+            <a asp-controller="Dashboard" asp-action="Index" aria-current="@(homeActive ? "page" : null)">
+                <i class="bi bi-house-door" aria-hidden="true"></i> Home
+            </a>
+            <a asp-controller="Workspace" asp-action="Index" aria-current="@(workspacesActive ? "page" : null)">
+                <i class="bi bi-people" aria-hidden="true"></i> Spaces
+            </a>
+            <a asp-controller="Project" asp-action="MyProjects" aria-current="@(projectsActive ? "page" : null)">
+                <i class="bi bi-folder2-open" aria-hidden="true"></i> Projects
+            </a>
+            <a asp-controller="Note" asp-action="Index" aria-current="@(notesActive ? "page" : null)">
+                <i class="bi bi-journal-text" aria-hidden="true"></i> Notes
+            </a>
         </nav>
-    </header>
-    <div class="container app-content">
-        @if (ViewContext.RouteData.Values["controller"]?.ToString() is "Workspace" or "Team" or "Project" or "Board" or "Task" or "Dashboard" or "Notification")
-        {
-            <div class="ambient-orbits" aria-hidden="true">
-                @for (var i = 0; i < 10; i++)
-                {
-                    <span></span>
-                }
+
+        <dialog class="tf-command" id="tf-command" aria-labelledby="tf-command-title">
+            <h2 id="tf-command-title" class="visually-hidden">Search TaskFlow</h2>
+            <div class="tf-command__field">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="tf-command-search" type="search" placeholder="Where do you want to go?" autocomplete="off" />
+                <kbd>Esc</kbd>
             </div>
-        }
-        <main id="content" role="main" class="pb-3">
+            <div class="tf-command__list">
+                <a href="@Url.Action("Index", "Dashboard")" data-command-item>
+                    <span>Home</span><small>Your dashboard</small>
+                </a>
+                <a href="@Url.Action("Index", "Workspace")" data-command-item>
+                    <span>My workspaces</span><small>Teams and people</small>
+                </a>
+                <a href="@Url.Action("MyProjects", "Project")" data-command-item>
+                    <span>My projects</span><small>Projects, boards and tasks</small>
+                </a>
+                <a href="@Url.Action("Index", "Note")" data-command-item>
+                    <span>My notes</span><small>Private notes</small>
+                </a>
+                <a href="@Url.Action("Index", "Notification")" data-command-item>
+                    <span>Notifications</span><small>Assignments and updates</small>
+                </a>
+                <a href="@Url.Action("Index", "AiBuilder")" data-command-item>
+                    <span>AI builder</span><small>Plan work with the assistant</small>
+                </a>
+                <a href="@Url.Action("Create", "Workspace")" data-command-item>
+                    <span>Create a workspace</span><small>Start a new home for your teams</small>
+                </a>
+            </div>
+            <p class="tf-command__empty" id="tf-command-empty" hidden>No matching destination.</p>
+        </dialog>
+    }
+    else
+    {
+        <header class="tf-public-header">
+            <a class="tf-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
+                <span class="tf-brand__mark"><partial name="_BrandMark" /></span>
+                <span>TaskFlow</span>
+            </a>
+            <div class="tf-public-actions">
+                <a asp-controller="Account" asp-action="Login">Log in</a>
+                <a asp-controller="Account" asp-action="Register">Get started</a>
+            </div>
+        </header>
+        <main id="content" class="tf-public-main" tabindex="-1">
             @RenderBody()
         </main>
-    </div>
+    }
 
     @await RenderSectionAsync("Modals", required: false)
 
-    <footer class="site-footer">
-        <a class="footer-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
-            <img src="~/brand/taskflow-logo.png" asp-append-version="true" alt="TaskFlow" width="865" height="167" />
-        </a>
-        <nav aria-label="Footer">
-            <section aria-labelledby="footer-explore">
-                <h2 id="footer-explore">Explore</h2>
-                <a asp-controller="Home" asp-action="Index">Home</a>
-                <a asp-controller="Home" asp-action="Index" asp-fragment="work-map">Workflow map</a>
-                @if (!signedIn)
-                {
-                    <a asp-controller="Home" asp-action="Index" asp-fragment="board">Sample board</a>
-                }
-            </section>
-            @if (signedIn)
-            {
-                <section aria-labelledby="footer-work">
-                    <h2 id="footer-work">Your work</h2>
-                    <a asp-controller="Workspace" asp-action="Index">My workspaces</a>
-                    <a asp-controller="Workspace" asp-action="Index" asp-route-browse="teams">Teams</a>
-                    <a asp-controller="Project" asp-action="MyProjects">My projects</a>
-                    <a asp-controller="Project" asp-action="MyProjects" asp-route-browse="boards">Boards</a>
-                </section>
-                <section aria-labelledby="footer-tools">
-                    <h2 id="footer-tools">Tools</h2>
-                    <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
-                    <a asp-controller="Note" asp-action="Index">My notes</a>
-                    <a asp-controller="Notification" asp-action="Index">Notifications</a>
-                    <a asp-controller="AiBuilder" asp-action="Index">AI Builder</a>
-                </section>
-            }
-            <section aria-labelledby="footer-account">
-                <h2 id="footer-account">Account</h2>
-                @if (signedIn)
-                {
-                    <form asp-controller="Account" asp-action="Logout" method="post">
-                        <button type="submit" class="footer-action">Log out</button>
-                    </form>
-                }
-                else
-                {
-                    <a asp-controller="Account" asp-action="Login">Log in</a>
-                    <a asp-controller="Account" asp-action="Register">Create account</a>
-                }
-            </section>
-        </nav>
-    </footer>
+    @if (signedIn)
+    {
+        <footer class="tf-app-footer">
+            <a asp-controller="Home" asp-action="Index">TaskFlow</a>
+            <span>Work, in motion.</span>
+            <nav aria-label="Footer">
+                <a asp-controller="Dashboard" asp-action="Index">Home</a>
+                <a asp-controller="Workspace" asp-action="Index">Workspaces</a>
+                <a asp-controller="Project" asp-action="MyProjects">Projects</a>
+                <a asp-controller="Note" asp-action="Index">Notes</a>
+                <a asp-controller="Notification" asp-action="Index">Notifications</a>
+                <a asp-controller="AiBuilder" asp-action="Index">AI builder</a>
+            </nav>
+        </footer>
+    }
+
     @if (showChat)
     {
         <a class="assistant-launcher" href="#assistant-panel" data-bs-toggle="offcanvas"
@@ -192,11 +292,13 @@
                     data-src="@Url.Action("Index", "AiBuilder", new { panel = 1 })"></iframe>
         </section>
     }
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @if (signedIn)
     {
+        <script src="~/js/app-shell.js" asp-append-version="true" defer></script>
         <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
         <script src="~/js/notifications.js" asp-append-version="true"></script>
     }

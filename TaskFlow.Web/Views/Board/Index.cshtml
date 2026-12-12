@@ -4,18 +4,18 @@
     ViewData["Title"] = "Boards";
 }
 
-<div class="container py-4">
+<div class="tf-page">
 
     @await Component.InvokeAsync("Breadcrumbs", new { projectId = Model.ProjectId, current = "Boards" })
 
-    <header class="section-banner mb-4">
-        <partial name="_GlassOrnaments" />
-        <div>
-            <h1 class="h2 mb-1">Boards</h1>
-            <p class="text-muted mb-0">Boards in @Model.ProjectName.</p>
+    <header class="tf-page-head">
+        <div class="tf-page-head__text">
+            <p class="tf-eyebrow"><i class="bi bi-kanban" aria-hidden="true"></i> Project</p>
+            <h1 class="tf-page-title">Boards</h1>
+            <p class="tf-page-sub">Boards in @Model.ProjectName.</p>
         </div>
 
-        <div class="section-actions">
+        <div class="tf-page-actions">
             <a asp-controller="Board"
                asp-action="Archived"
                asp-route-projectId="@Model.ProjectId"
@@ -28,7 +28,7 @@
                asp-route-projectId="@Model.ProjectId"
                asp-route-teamId="@Model.TeamId"
                class="btn btn-primary">
-                <i class="bi bi-plus-lg"></i> Create Board
+                <i class="bi bi-plus-lg"></i> Create board
             </a>
         </div>
     </header>
@@ -49,80 +49,52 @@
 
     @if (Model.Boards.Count == 0)
     {
-        <div class="card border-0 shadow-sm text-center p-5">
-            <div class="mb-3">
-                <i class="bi bi-kanban display-3 text-primary"></i>
-            </div>
-
-            <h4>No boards yet</h4>
-
-            <p class="text-muted">
-                Create your first board to start organizing project tasks.
-            </p>
-
-            <div>
-                <a asp-controller="Board"
-                   asp-action="Create"
-                   asp-route-projectId="@Model.ProjectId"
-                   asp-route-teamId="@Model.TeamId"
-                   class="btn btn-primary">
-                    Create your first board
-                </a>
-            </div>
+        <div class="tf-empty">
+            <i class="bi bi-kanban" aria-hidden="true"></i>
+            <h2>No boards yet</h2>
+            <p>Create your first board to start organizing project tasks.</p>
+            <a asp-controller="Board"
+               asp-action="Create"
+               asp-route-projectId="@Model.ProjectId"
+               asp-route-teamId="@Model.TeamId"
+               class="btn btn-primary">
+                Create your first board
+            </a>
         </div>
     }
     else
     {
-        <div class="row g-4">
+        <div class="tf-grid tf-grid--3">
 
             @foreach (var board in Model.Boards)
             {
-                <div class="col-md-6 col-lg-4">
-                    <div class="card glass-card h-100">
-
-                        <div class="card-body">
-
-                            <div class="d-flex justify-content-between align-items-start mb-3">
-                                <h5 class="fw-bold mb-0">
-                                    @board.Name
-                                </h5>
-
-                                @if (board.IsDefault)
-                                {
-                                    <span class="badge bg-primary">
-                                        Default
-                                    </span>
-                                }
-                            </div>
-
-                            <p class="text-muted">
-                                @(string.IsNullOrWhiteSpace(board.Description)
-                                    ? "No description provided."
-                                    : board.Description)
-                            </p>
-
-                            <div class="d-flex justify-content-between text-muted small mb-3">
-                                <span>
-                                    <i class="bi bi-columns-gap"></i>
-                                    @board.ColumnCount columns
-                                </span>
-
-                                <span>
-                                    @board.CreatedAt.ToString("MMM dd, yyyy")
-                                </span>
-                            </div>
-
-                            <a asp-controller="Board"
-                               asp-action="Details"
-                               asp-route-id="@board.Id"
-                               asp-route-projectId="@Model.ProjectId"
-                               class="btn btn-outline-primary w-100">
-                                Open Board
-                            </a>
-
-                        </div>
+                <article class="tf-card tf-board-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span class="tf-workspace-card__icon"><i class="bi bi-kanban" aria-hidden="true"></i></span>
+                        @if (board.IsDefault)
+                        {
+                            <span class="tf-badge tf-badge--coral">Default</span>
+                        }
                     </div>
-                </div>
+
+                    <h2 class="tf-workspace-card__name">@board.Name</h2>
+                    <p class="tf-workspace-card__desc">
+                        @(string.IsNullOrWhiteSpace(board.Description) ? "No description provided." : board.Description)
+                    </p>
+
+                    <div class="tf-board-card__meta">
+                        <span><i class="bi bi-columns-gap" aria-hidden="true"></i> @board.ColumnCount columns</span>
+                        <span>@board.CreatedAt.ToString("MMM dd, yyyy")</span>
+                    </div>
+
+                    <a asp-controller="Board"
+                       asp-action="Details"
+                       asp-route-id="@board.Id"
+                       asp-route-projectId="@Model.ProjectId"
+                       class="btn btn-outline-primary w-100 mt-3">
+                        Open board <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </article>
             }
 
         </div>
@@ -133,7 +105,7 @@
            asp-action="Details"
            asp-route-id="@Model.ProjectId"
            class="btn btn-outline-secondary">
-            Back to Project
+            Back to project
         </a>
     </div>
 

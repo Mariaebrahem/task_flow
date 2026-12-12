@@ -1,0 +1,124 @@
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var title = ViewData["Title"]?.ToString() ?? "TaskFlow";
+}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@title — TaskFlow</title>
+    <meta name="description" content="TaskFlow gives every task a home, an owner, and a next step. Plan, make, and move work forward on one calm board." />
+    <meta name="theme-color" content="#0b1428" />
+    <link rel="icon" type="image/svg+xml" href="~/brand/taskflow-mark.svg" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/brand/taskflow-symbol.png" asp-append-version="true" />
+    <script>
+        try {
+            var saved = localStorage.getItem("taskflow-landing-theme");
+            if (saved === "dark" || saved === "light") document.documentElement.dataset.theme = saved;
+        } catch { }
+    </script>
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/taskflow-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
+</head>
+<body class="tf-landing">
+    <a class="skip-link" href="#content">Skip to content</a>
+
+    <header class="lp-header" data-landing-header>
+        <div class="lp-header__inner">
+            <a class="lp-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
+                <span class="tf-brand__mark"><partial name="_BrandMark" /></span>
+                <span>TaskFlow</span>
+            </a>
+
+            <nav class="lp-pillnav" data-landing-nav aria-label="Landing sections">
+                <a href="#product" data-nav-section="product" aria-current="location"><span class="lp-pillnav__dot" aria-hidden="true"></span>Product</a>
+                <a href="#boards" data-nav-section="boards"><span class="lp-pillnav__dot" aria-hidden="true"></span>Boards</a>
+                <a href="#workflow" data-nav-section="workflow"><span class="lp-pillnav__dot" aria-hidden="true"></span>Workflow</a>
+                <a href="#pricing" data-nav-section="pricing"><span class="lp-pillnav__dot" aria-hidden="true"></span>Pricing</a>
+            </nav>
+
+            <div class="lp-header__actions">
+                @if (signedIn)
+                {
+                    <a class="lp-login" asp-controller="Dashboard" asp-action="Index">Open TaskFlow</a>
+                }
+                else
+                {
+                    <a class="lp-login" asp-controller="Account" asp-action="Login">Log in</a>
+                    <a class="lp-btn lp-btn--cream" asp-controller="Account" asp-action="Register">Get started</a>
+                }
+                <button class="lp-theme" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark theme" title="Toggle color theme">
+                    <i class="bi bi-moon" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="content">
+        @RenderBody()
+    </main>
+
+    <footer class="lp-footer">
+        <div class="lp-footer__inner">
+            <div>
+                <a class="lp-brand" asp-controller="Home" asp-action="Index" aria-label="TaskFlow home">
+                    <span class="tf-brand__mark"><partial name="_BrandMark" /></span>
+                    <span>TaskFlow</span>
+                </a>
+                <p>A calm, clear place for teams to plan, make, and move work forward.</p>
+            </div>
+            <nav aria-label="Footer">
+                <section aria-labelledby="lp-footer-explore">
+                    <h2 id="lp-footer-explore">Explore</h2>
+                    <a asp-controller="Home" asp-action="Index">Home</a>
+                    <a href="#workflow">Workflow map</a>
+                    <a href="#boards">Sample board</a>
+                    <a href="#pricing">Pricing</a>
+                </section>
+                <section aria-labelledby="lp-footer-work">
+                    <h2 id="lp-footer-work">Your work</h2>
+                    @if (signedIn)
+                    {
+                        <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                        <a asp-controller="Workspace" asp-action="Index">Workspaces</a>
+                        <a asp-controller="Project" asp-action="MyProjects">Projects</a>
+                        <a asp-controller="Note" asp-action="Index">Notes</a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Login">Log in</a>
+                        <a asp-controller="Account" asp-action="Register">Create account</a>
+                    }
+                </section>
+            </nav>
+        </div>
+        <p class="lp-footer__note">© @DateTime.Now.Year TaskFlow. Made for work that moves.</p>
+    </footer>
+
+    <div class="lp-toast" id="board-toast" role="status" aria-live="polite" aria-hidden="true">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i> Nice — that’s how work moves.
+    </div>
+
+    <dialog class="lp-task-dialog" id="sample-task-details" aria-labelledby="sample-task-title">
+        <form method="dialog">
+            <button type="submit" class="lp-task-dialog__close" aria-label="Close task details">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </form>
+        <div class="lp-task-dialog__meta">
+            <span data-task-reference></span>
+            <span data-task-status></span>
+        </div>
+        <h2 id="sample-task-title"></h2>
+        <p data-task-description></p>
+        <p class="lp-task-dialog__note"><i class="bi bi-info-circle" aria-hidden="true"></i> This is a sample card. Sign in to open real task details.</p>
+    </dialog>
+
+    <script src="~/js/card-interaction.js" asp-append-version="true" defer></script>
+    <script src="~/js/landing.js" asp-append-version="true" defer></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

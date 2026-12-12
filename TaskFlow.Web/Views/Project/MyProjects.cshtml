@@ -1,4 +1,5 @@
 @model IReadOnlyList<TaskFlow.Services.Projects.Models.MyProjectItem>
+@using TaskFlow.Data.Enums
 
 @{
     var workspaceId = ViewData["WorkspaceId"] is Guid id ? id : (Guid?)null;
@@ -8,100 +9,159 @@
     var browseArchivedBoards = Context.Request.Query["browse"] == "board-archive";
     ViewData["Title"] = browseArchivedBoards ? "Archived boards by project"
         : browseBoards ? "Boards by project" : browseTasks ? "Tasks by project"
-        : workspaceId.HasValue ? $"Projects in {workspaceName}" : "My Projects";
+        : workspaceId.HasValue ? $"Projects in {workspaceName}" : "My projects";
     var description = browseArchivedBoards ? "Choose a project to see its archived boards."
         : browseBoards ? "Choose a project to open its boards."
         : browseTasks ? "Choose a project to search and filter its tasks."
         : "Open a project for its details and members, or go straight to its boards or task list.";
 }
 
-<header class="section-banner mb-4">
-    <partial name="_GlassOrnaments" />
-    <div>
-        <h1 class="h2 mb-1">@ViewData["Title"]</h1>
-        <p class="text-muted mb-0">@description</p>
-    </div>
-    <div class="section-actions">
-        @if (browseArchivedBoards)
-        {
-            <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="boards" class="btn btn-outline-primary">Back to boards</a>
-        }
-        else if (!browseBoards && !browseTasks)
-        {
-            <a asp-action="ArchivedProjects" asp-route-workspaceId="@workspaceId" class="archive-entry">
-                <i class="bi bi-archive" aria-hidden="true"></i> <span>Archive</span>
-            </a>
-        }
-        @if (workspaceId.HasValue)
-        {
-            <a asp-controller="Workspace" asp-action="Details" asp-route-id="@workspaceId" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> @workspaceName
-            </a>
-        }
-    </div>
-</header>
+<div class="tf-page">
+    <header class="tf-page-head">
+        <div class="tf-page-head__text">
+            <p class="tf-eyebrow"><i class="bi bi-folder2-open" aria-hidden="true"></i> Projects</p>
+            <h1 class="tf-page-title">@ViewData["Title"]</h1>
+            <p class="tf-page-sub">@description</p>
+        </div>
+        <div class="tf-page-actions">
+            @if (browseArchivedBoards)
+            {
+                <a asp-action="MyProjects" asp-route-workspaceId="@workspaceId" asp-route-browse="boards" class="btn btn-outline-secondary">Back to boards</a>
+            }
+            else if (!browseBoards && !browseTasks)
+            {
+                <a asp-action="ArchivedProjects" asp-route-workspaceId="@workspaceId" class="archive-entry">
+                    <i class="bi bi-archive" aria-hidden="true"></i> <span>Archived projects</span>
+                </a>
+            }
+            @if (workspaceId.HasValue)
+            {
+                <a asp-controller="Workspace" asp-action="Details" asp-route-id="@workspaceId" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> @workspaceName
+                </a>
+            }
+        </div>
+    </header>
 
-@if (Model.Count == 0)
-{
-    <div class="card border-0 shadow-sm">
-        <div class="card-body text-center py-5">
-            <h2 class="h4">No projects yet</h2>
-            <p class="text-muted">
+    @if (Model.Count == 0)
+    {
+        <div class="tf-empty">
+            <i class="bi bi-folder2-open" aria-hidden="true"></i>
+            <h2>No projects yet</h2>
+            <p>
                 @(browseArchivedBoards
                     ? "Board archives are available under active projects you can open."
                     : "Open a team to create a project, or ask a project manager to add you.")
             </p>
             @if (!browseArchivedBoards)
             {
-                <a asp-controller="Workspace" asp-action="Index" class="btn btn-primary">Go to My Workspaces</a>
+                <a asp-controller="Workspace" asp-action="Index" class="btn btn-primary">Go to my workspaces</a>
             }
         </div>
-    </div>
-}
-else
-{
-    <div class="row g-3">
-        @foreach (var project in Model)
-        {
-            <div class="col-12 col-md-6 col-xl-4">
-                <article class="card glass-card project-preview h-100">
-                    <div class="card-body d-flex flex-column gap-3">
-                        <div>
-                            <h2 class="h5 mb-2">@project.Name</h2>
-                            <p class="text-muted small mb-0">@project.WorkspaceName <span aria-hidden="true">›</span> @project.TeamName</p>
-                        </div>
-                        @if (!browseArchivedBoards)
-                        {
-                            <dl class="project-meta">
-                                <div><dt>Status</dt><dd>@project.Status</dd></div>
-                                <div><dt>Your role</dt><dd>@(project.CurrentUserRole?.ToString() ?? "Workspace admin")</dd></div>
-                            </dl>
-                        }
-                        <div class="d-flex flex-wrap gap-2 mt-auto">
-                            @if (browseArchivedBoards)
-                            {
-                                <a asp-controller="Board" asp-action="Archived" asp-route-projectId="@project.Id" asp-route-teamId="@project.TeamId" class="btn btn-primary">
-                                    <i class="bi bi-archive" aria-hidden="true"></i> Archived boards
-                                </a>
-                            }
-                            else if (browseTasks)
-                            {
-                                <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-primary">All tasks</a>
-                            }
-                            else
-                            {
-                                @if (!browseBoards)
-                                {
-                                    <a asp-action="Details" asp-route-id="@project.Id" class="btn btn-outline-primary">Open project</a>
-                                    <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-outline-secondary">All tasks</a>
-                                }
-                                <a asp-controller="Board" asp-action="Index" asp-route-projectId="@project.Id"
-                                   asp-route-teamId="@project.TeamId" class="btn btn-primary">Open boards</a>
-                            }
-                        </div>
-                    </div>
-                </article>
+    }
+    else
+    {
+        <section class="tf-card tf-card--pad-0" aria-label="Projects">
+            <div class="tf-project-toolbar">
+                <label class="visually-hidden" for="project-search">Search projects</label>
+                <div class="tf-project-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="project-search" class="form-control" type="search" placeholder="Search projects, teams or workspaces" autocomplete="off" />
+                </div>
+                <label class="visually-hidden" for="project-status-filter">Filter by status</label>
+                <select id="project-status-filter" class="form-select" style="max-width: 11rem;">
+                    <option value="">All statuses</option>
+                    @foreach (ProjectStatus status in Enum.GetValues(typeof(ProjectStatus)))
+                    {
+                        <option value="@status">@status</option>
+                    }
+                </select>
             </div>
-        }
-    </div>
+
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Projects table">
+                <table class="table align-middle mb-0" id="projects-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Project</th>
+                            <th scope="col">Team</th>
+                            <th scope="col">Workspace</th>
+                            <th scope="col">My role</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Open</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var project in Model)
+                        {
+                            var searchText = $"{project.Name} {project.TeamName} {project.WorkspaceName}".ToLowerInvariant();
+                            <tr data-project-row data-search="@searchText" data-status="@project.Status">
+                                <td>
+                                    <a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@project.Id">@project.Name</a>
+                                </td>
+                                <td>@project.TeamName</td>
+                                <td class="tf-muted">@project.WorkspaceName</td>
+                                <td>
+                                    <span class="tf-badge">@(project.CurrentUserRole?.ToString() ?? "Workspace admin")</span>
+                                </td>
+                                <td>
+                                    <span class="tf-badge @(project.Status == TaskFlow.Data.Enums.ProjectStatus.Active ? "tf-badge--success" : null)">@project.Status</span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                        @if (browseArchivedBoards)
+                                        {
+                                            <a asp-controller="Board" asp-action="Archived" asp-route-projectId="@project.Id" asp-route-teamId="@project.TeamId" class="btn btn-sm btn-outline-secondary">Archived boards</a>
+                                        }
+                                        else if (browseTasks)
+                                        {
+                                            <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-sm btn-primary">All tasks</a>
+                                        }
+                                        else
+                                        {
+                                            @if (!browseBoards)
+                                            {
+                                                <a asp-action="Details" asp-route-id="@project.Id" class="btn btn-sm btn-outline-secondary">Project</a>
+                                                <a asp-controller="TaskList" asp-action="Index" asp-route-projectId="@project.Id" class="btn btn-sm btn-outline-secondary">Tasks</a>
+                                            }
+                                            <a asp-controller="Board" asp-action="Index" asp-route-projectId="@project.Id"
+                                               asp-route-teamId="@project.TeamId" class="btn btn-sm btn-primary">Boards</a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="tf-project-empty tf-muted" id="projects-filter-empty" hidden>No projects match your filters.</p>
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const search = document.getElementById('project-search');
+            const status = document.getElementById('project-status-filter');
+            const table = document.getElementById('projects-table');
+            const empty = document.getElementById('projects-filter-empty');
+            if (!search || !status || !table) return;
+            const rows = Array.from(table.querySelectorAll('[data-project-row]'));
+            const apply = () => {
+                const query = search.value.trim().toLowerCase();
+                const value = status.value;
+                let visible = 0;
+                rows.forEach(row => {
+                    const match = (!query || row.dataset.search.includes(query))
+                        && (!value || row.dataset.status === value);
+                    row.hidden = !match;
+                    if (match) visible += 1;
+                });
+                if (empty) empty.hidden = visible > 0;
+            };
+            search.addEventListener('input', apply);
+            status.addEventListener('change', apply);
+            apply();
+        })();
+    </script>
 }

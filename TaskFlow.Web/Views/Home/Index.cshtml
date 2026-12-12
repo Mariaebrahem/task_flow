@@ -1,169 +1,284 @@
 @{
-    ViewData["Title"] = "Home";
-    var sampleTrail = new TaskFlow.Web.ViewComponents.BreadcrumbItem[]
+    ViewData["Title"] = "See the work. Move it forward.";
+    Layout = "_LandingLayout";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var startHref = signedIn ? Url.Action("Index", "Dashboard") : Url.Action("Register", "Account");
+    var startLabel = signedIn ? "Open my dashboard" : "Start a board";
+    var loginHref = Url.Action("Login", "Account");
+    var dashboardHref = Url.Action("Index", "Dashboard");
+    var workspaceHref = Url.Action("Index", "Workspace");
+    var projectHref = Url.Action("MyProjects", "Project");
+    var features = new[]
     {
-        new("Home", "#hero"),
-        new("Sample board", null, true)
+        (Title: "Kanban boards", Detail: "drag tasks between stages", Icon: "kanban", Preview: "Design login screen", Meta: "In Progress · Dec 14 – Dec 16"),
+        (Title: "Roles & permissions", Detail: "owner to viewer", Icon: "shield-check", Preview: "Invite product reviewers", Meta: "Owner access · 3 members"),
+        (Title: "Sprints & backlog", Detail: "plan the next two weeks", Icon: "list-check", Preview: "Refine sprint backlog", Meta: "Sprint 4 · 21 points"),
+        (Title: "Comments & checklists", Detail: "discuss in context", Icon: "chat-square-text", Preview: "Review launch checklist", Meta: "8 comments · 6 / 9 done"),
+        (Title: "Progress reports", Detail: "see what is done", Icon: "bar-chart", Preview: "Website relaunch", Meta: "68% complete · 12 tasks left")
     };
-    var workspaceList = Url.Action("Index", "Workspace");
-    var projectList = Url.Action("MyProjects", "Project");
-    var teamPicker = Url.Action("Index", "Workspace", new { browse = "teams" });
-    var boardPicker = Url.Action("MyProjects", "Project", new { browse = "boards" });
-    var taskPicker = Url.Action("MyProjects", "Project", new { browse = "tasks" });
-    var workSteps = new[]
+    var workflowSteps = new[]
     {
-        (Name: "Workspace", Icon: "layers", Heading: "Gather your teams in a workspace.", Detail: "Open an existing workspace or create one. Each workspace has its own members and teams.", Action: "Open my workspaces", Href: workspaceList),
-        (Name: "Team", Icon: "people", Heading: "Find the people doing the work.", Detail: "Choose a workspace to see its teams. Open a team to find the projects it owns.", Action: "Find a team", Href: teamPicker),
-        (Name: "Project", Icon: "folder2-open", Heading: "Open the project your team is working on.", Detail: "Projects group related boards. My projects takes you straight to the projects you belong to.", Action: "Open my projects", Href: projectList),
-        (Name: "Board", Icon: "kanban", Heading: "See the work on a board.", Detail: "Choose a project, then open one of its boards to see its columns and task cards.", Action: "Find a board", Href: boardPicker),
-        (Name: "Column", Icon: "layout-three-columns", Heading: "Give each stage its own column.", Detail: "To Do, In Progress and Done are columns on a board. Open a board to see the cards at each stage.", Action: "Find a board", Href: boardPicker),
-        (Name: "Task", Icon: "card-checklist", Heading: "Add or find a task.", Detail: "Add a task from any column on your board. Open the project task list to search and filter across its boards.", Action: "Find project tasks", Href: taskPicker)
+        (Number: "01", Name: "Workspace", Detail: "The home for your teams, projects and people."),
+        (Number: "02", Name: "Team", Detail: "The group that owns the work and its projects."),
+        (Number: "03", Name: "Project", Detail: "A goal broken into boards and deliverables."),
+        (Number: "04", Name: "Board", Detail: "The visual flow that shows work moving."),
+        (Number: "05", Name: "Column", Detail: "Each stage: to do, in progress, done."),
+        (Number: "06", Name: "Task", Detail: "A card with an owner, a date and a next step.")
     };
-    var sampleColumns = new[]
+    var plans = new[]
     {
-        (Name: "To Do", Tasks: new[]
-        {
-            (Id: "TF–24", Title: "Review homepage", Description: "Check that a first-time visitor can tell what TaskFlow does and find the board from the homepage."),
-            (Id: "TF–25", Title: "Write launch copy", Description: "Draft the launch message with a clear description of TaskFlow and a link to the sample board.")
-        }),
-        (Name: "In Progress", Tasks: new[]
-        {
-            (Id: "TF–19", Title: "Polish sign-up", Description: "Review field labels and error messages, then check the registration form on a narrow screen."),
-            (Id: "TF–23", Title: "Check mobile navigation", Description: "Open the mobile menu and follow Home, Workflow, and the board link. Check that the menu closes after navigation.")
-        }),
-        (Name: "Done", Tasks: new[]
-        {
-            (Id: "TF–16", Title: "Approve palette", Description: "Review the cream, navy, and coral palette and confirm that text and controls remain legible.")
-        })
+        (Name: "Free", Monthly: 0, Description: "For individuals and small projects.", Popular: false,
+            Features: new[] { "Unlimited personal boards", "Simple WIP limits", "Task labels and dates", "Community support" }),
+        (Name: "Team", Monthly: 8, Description: "For teams ready to plan and deliver together.", Popular: true,
+            Features: new[] { "Boards & WIP limits", "Roles & permissions", "Sprints & backlog", "Project dashboards", "Team support" }),
+        (Name: "Business", Monthly: 16, Description: "For growing organizations with complex work.", Popular: false,
+            Features: new[] { "Everything in Team", "Advanced dashboards", "Cross-team workload", "Audit activity", "Priority support" })
     };
 }
-<div class="landing">
-    <section id="hero" class="hero" aria-labelledby="home-title">
-      <div class="ribbed-glass" aria-hidden="true">@for (var bubble = 0; bubble < 10; bubble++) { <span></span> }</div>
-      <div class="intro">
-        <h1 id="home-title" tabindex="-1">See the work.<em>Move it forward.</em></h1>
-        <p>Give every task a home, an owner, and a next step. Bring your team’s work together on one board.</p>
-        @if (User.Identity?.IsAuthenticated == true)
-        {
-            <a class="primary" href="@workspaceList">Open my workspaces <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
-            <a class="hero-secondary" href="@projectList">My projects</a>
-        }
-        else
-        {
-            <a class="primary" asp-controller="Account" asp-action="Register">Get started <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
-            <a class="hero-secondary" href="#work-map">See how it works</a>
-        }
-      </div>
-      <div class="character"><img src="~/brand/taskflow-character.webp" asp-append-version="true" width="1254" height="1254" alt="A little folded task card waving hello." fetchpriority="high"></div>
-    </section>
-    <section id="workflow" class="workflow" aria-labelledby="workflow-title">
-      <h2 id="workflow-title" tabindex="-1">Find your way around.</h2>
-      <div class="workspace-shortcuts">
-        <a href="@Url.Action("Index", "Workspace")"><i class="bi bi-people"></i><strong>Workspaces &amp; teams</strong><span>Open a workspace to manage its teams and members.</span></a>
-        <a href="@Url.Action("MyProjects", "Project")"><i class="bi bi-folder2-open"></i><strong>Projects &amp; boards</strong><span>Choose a project to open its boards and tasks.</span></a>
-        @if (User.Identity?.IsAuthenticated == true)
-        {
-            <a href="@boardPicker"><i class="bi bi-kanban" aria-hidden="true"></i><strong>My boards</strong><span>Choose a project to open a board and move its tasks.</span></a>
-        }
-        else
-        {
-            <a href="#board"><i class="bi bi-kanban" aria-hidden="true"></i><strong>Try a sample board</strong><span>Practice moving a card between stages.</span></a>
-        }
-      </div>
-    </section>
-    <section id="work-map" class="work-map" aria-labelledby="work-map-title">
-        <header>
-            <h2 id="work-map-title" tabindex="-1">From workspace to task.</h2>
-            <p>Choose a bubble to see where it belongs and how to get there.</p>
-        </header>
-        <fieldset class="work-map-track">
-            <legend class="visually-hidden">Explore the work hierarchy, from workspace to task</legend>
-            @foreach (var step in workSteps)
+
+<section id="product" class="lp-hero">
+    <div class="lp-hero__aurora" aria-hidden="true"></div>
+    <div class="lp-hero__inner">
+        <div class="lp-hero__copy">
+            <span class="lp-eyebrow">Work, in motion</span>
+            <h1>See the work.<br /><em>Move it forward.</em></h1>
+            <p>Give every task a home, an owner, and a next step. Bring your team’s work together on one board.</p>
+            <div class="lp-hero__actions">
+                <a class="lp-btn lp-btn--coral" href="@startHref">@startLabel <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                <a class="lp-btn lp-btn--ghost" href="#boards">See how it works</a>
+            </div>
+            @if (!signedIn)
             {
-                var stepId = $"map-{step.Name.ToLowerInvariant()}";
-                <input class="map-choice visually-hidden" type="radio" name="work-step" id="@stepId" aria-controls="@(stepId)-guide" checked="@(step.Name == "Workspace")" />
-                <label class="map-step" for="@stepId">
-                    <span class="map-bubble" aria-hidden="true"><i class="bi bi-@step.Icon"></i></span>
-                    <span>@step.Name</span>
-                </label>
-                <div class="map-guide" id="@(stepId)-guide" role="region" aria-labelledby="@(stepId)-heading">
+                <a class="lp-hero__login" href="@loginHref">Already have an account? Log in</a>
+            }
+        </div>
+
+        <div class="lp-preview" data-preview>
+            <article class="lp-glass">
+                <div class="lp-glass__head">
                     <div>
-                        <h3 id="@(stepId)-heading">@step.Heading</h3>
+                        <span>Live board preview</span>
+                        <strong>Website relaunch</strong>
+                    </div>
+                    <span class="lp-badge lp-badge--coral"><i class="bi bi-dot" aria-hidden="true"></i> 3 due this week</span>
+                </div>
+                <div class="lp-mini-list">
+                    <div class="lp-mini-task">
+                        <span class="lp-mini-task__dot lp-dot--info" aria-hidden="true"></span>
+                        <span><strong>Design login screen</strong><small>In progress · Dec 16</small></span>
+                        <span class="lp-mini-avatar">MH</span>
+                    </div>
+                    <div class="lp-mini-task">
+                        <span class="lp-mini-task__dot lp-dot--coral" aria-hidden="true"></span>
+                        <span><strong>Review launch checklist</strong><small>6 of 9 done · Today</small></span>
+                        <span class="lp-mini-avatar">AK</span>
+                    </div>
+                    <div class="lp-mini-task">
+                        <span class="lp-mini-task__dot lp-dot--success" aria-hidden="true"></span>
+                        <span><strong>Customer interviews</strong><small>Done · 8 responses</small></span>
+                        <span class="lp-mini-avatar">LS</span>
+                    </div>
+                </div>
+                <div class="lp-glass__progress">
+                    <div><span>Board progress</span><strong>68%</strong></div>
+                    <span class="lp-progress"><span style="width:68%"></span></span>
+                </div>
+            </article>
+            <article class="lp-float" aria-live="polite">
+                <span class="lp-float__icon"><i class="bi bi-lightning-charge" aria-hidden="true"></i></span>
+                <span><small data-preview-kicker>Kanban boards</small><strong data-preview-title>Design login screen</strong><span data-preview-meta>In Progress · Dec 14 – Dec 16</span></span>
+            </article>
+        </div>
+    </div>
+
+    <div class="lp-features" role="list" aria-label="TaskFlow features">
+        @for (var i = 0; i < features.Length; i++)
+        {
+            var feature = features[i];
+            <button type="button" role="listitem" class="lp-feature @(i == 0 ? "is-active" : null)" data-feature-index="@i"
+                    data-preview-title="@feature.Preview" data-preview-meta="@feature.Meta" aria-pressed="@(i == 0 ? "true" : "false")">
+                <i class="bi bi-@feature.Icon" aria-hidden="true"></i>
+                <span><strong>@feature.Title</strong><small>@feature.Detail</small></span>
+            </button>
+        }
+    </div>
+</section>
+
+<section class="lp-section lp-wayfinding" aria-labelledby="wayfinding-title">
+    <div class="lp-section__inner">
+        <h2 id="wayfinding-title" class="lp-display">Find your way around.</h2>
+        <div class="lp-waygrid">
+            <article>
+                <span class="lp-waygrid__icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+                <h3>Workspaces &amp; teams</h3>
+                <p>Bring your people and permissions together.</p>
+                <a href="@(signedIn ? workspaceHref : "#workflow")">Explore <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            </article>
+            <article>
+                <span class="lp-waygrid__icon"><i class="bi bi-folder2-open" aria-hidden="true"></i></span>
+                <h3>Projects &amp; boards</h3>
+                <p>Turn goals into a clear, visual flow.</p>
+                <a href="@(signedIn ? projectHref : "#boards")">Explore <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            </article>
+            <article>
+                <span class="lp-waygrid__icon"><i class="bi bi-stars" aria-hidden="true"></i></span>
+                <h3>Try a sample board</h3>
+                <p>Move a task and feel the workflow click.</p>
+                <a href="#boards">Explore <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            </article>
+        </div>
+    </div>
+</section>
+
+<section id="boards" class="lp-section lp-sample" aria-labelledby="boards-title">
+    <div class="lp-section__inner">
+        <div class="lp-section__head">
+            <div>
+                <span class="lp-eyebrow">Yours to try</span>
+                <h2 id="boards-title" class="lp-display">Try a sample board.</h2>
+            </div>
+            <p>Grab a card and move it to another stage. That small gesture keeps everyone aligned. Changes here reset on reload.</p>
+        </div>
+
+        <div id="board" class="lp-board">
+            <div id="lanes" class="lp-lanes">
+                <section class="lane" data-lane="todo" aria-labelledby="lane-todo">
+                    <div class="lp-lane__head">
+                        <h2 id="lane-todo">To Do</h2>
+                        <span class="count" aria-label="Task count">2</span>
+                    </div>
+                    <div class="stack">
+                        <button type="button" class="task" data-task-description="Draft the launch brief with the audience, the promise, and the first three launch steps." aria-haspopup="dialog">
+                            <span class="task-color task-color--info" aria-hidden="true"></span>
+                            <small>Planning</small>
+                            <strong>Write launch brief</strong>
+                            <span class="task-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+                        </button>
+                        <button type="button" class="task" data-task-description="Collect the screenshots, product shots, and testimonial quotes needed for the launch page." aria-haspopup="dialog">
+                            <span class="task-color task-color--purple" aria-hidden="true"></span>
+                            <small>Marketing</small>
+                            <strong>Collect campaign assets</strong>
+                            <span class="task-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+                        </button>
+                    </div>
+                </section>
+                <section class="lane" data-lane="progress" aria-labelledby="lane-progress">
+                    <div class="lp-lane__head">
+                        <h2 id="lane-progress">In Progress</h2>
+                        <span class="count" aria-label="Task count">1</span>
+                    </div>
+                    <div class="stack">
+                        <button type="button" class="task" data-task-description="Build the new marketing homepage with the hero, product preview, and pricing sections." aria-haspopup="dialog">
+                            <span class="task-color task-color--coral" aria-hidden="true"></span>
+                            <small>Design</small>
+                            <strong>Build new homepage</strong>
+                            <span class="task-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+                        </button>
+                    </div>
+                </section>
+                <section class="lane" data-lane="done" aria-labelledby="lane-done">
+                    <div class="lp-lane__head">
+                        <h2 id="lane-done">Done</h2>
+                        <span class="count" aria-label="Task count">1</span>
+                    </div>
+                    <div class="stack">
+                        <button type="button" class="task" data-task-description="Interview five customers about how they plan and move work each week." aria-haspopup="dialog">
+                            <span class="task-color task-color--success" aria-hidden="true"></span>
+                            <small>Research</small>
+                            <strong>Customer interviews</strong>
+                            <span class="task-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+                        </button>
+                    </div>
+                </section>
+            </div>
+            <p class="lp-board__hint"><i class="bi bi-hand-index-thumb" aria-hidden="true"></i> Drag a card, or focus one and press Enter, then use the arrow keys.</p>
+            <div id="announcement" role="status" aria-live="polite" class="visually-hidden"></div>
+        </div>
+    </div>
+</section>
+
+<section id="workflow" class="lp-section lp-workflow" aria-labelledby="workflow-title">
+    <div class="lp-section__inner">
+        <div class="lp-section__head">
+            <div>
+                <span class="lp-eyebrow">A place for every piece</span>
+                <h2 id="workflow-title" class="lp-display">From workspace to task.</h2>
+            </div>
+            <p>Six small pieces that keep the whole picture clear — from the home for your teams down to a single card.</p>
+        </div>
+        <ol class="lp-steps" role="list">
+            @foreach (var step in workflowSteps)
+            {
+                <li>
+                    <span class="lp-steps__num" aria-hidden="true">@step.Number</span>
+                    <div>
+                        <h3>@step.Name</h3>
                         <p>@step.Detail</p>
                     </div>
-                    <a href="@step.Href">@step.Action <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
-                </div>
+                </li>
             }
-        </fieldset>
-        @if (User.Identity?.IsAuthenticated == true)
-        {
-            <nav class="workflow-tools" aria-label="Tools for planning and following work">
-                <a asp-controller="AiBuilder" asp-action="Index">
-                    <i class="bi bi-stars" aria-hidden="true"></i>
-                    <strong>AI Builder</strong>
-                    <span>Start a work plan with the assistant.</span>
-                </a>
-                <a asp-controller="Dashboard" asp-action="Index">
-                    <i class="bi bi-speedometer2" aria-hidden="true"></i>
-                    <strong>Dashboard</strong>
-                    <span>Track assigned tasks and project progress.</span>
-                </a>
-                <a asp-controller="Notification" asp-action="Index">
-                    <i class="bi bi-bell" aria-hidden="true"></i>
-                    <strong>Notifications</strong>
-                    <span>Follow assignments and updates.</span>
-                </a>
-            </nav>
-        }
-    </section>
-    <section id="board" class="board-page" hidden aria-labelledby="board-title">
-        <partial name="_BreadcrumbTrail" model="sampleTrail" />
-        <div class="board-frame">
-            <div class="board-heading">
-                <div>
-                    <h1 id="board-title" tabindex="-1">Sample board<span aria-hidden="true">.</span></h1>
-                    <p>Practice opening and moving cards here. Changes on this board reset when you reload.</p>
-                </div>
+        </ol>
+    </div>
+</section>
+
+<section id="pricing" class="lp-section lp-pricing" aria-labelledby="pricing-title">
+    <div class="lp-section__inner">
+        <div class="lp-section__head">
+            <div>
+                <span class="lp-eyebrow">Clear from day one</span>
+                <h2 id="pricing-title" class="lp-display">Simple plans for every team.</h2>
+                <p class="lp-section__lede">Start free, then add the planning and reporting power your team needs.</p>
             </div>
-            <div id="lanes" class="lanes">
-                @for (var index = 0; index < sampleColumns.Length; index++)
-                {
-                    var column = sampleColumns[index];
-                    <section class="lane" data-lane="@index" aria-labelledby="lane-@index">
-                        <div class="lane-heading">
-                            <h2 id="lane-@index">@column.Name</h2>
-                            <span class="count" aria-label="Task count">@column.Tasks.Length</span>
-                        </div>
-                        <div class="stack">
-                            @foreach (var task in column.Tasks)
-                            {
-                                <button type="button" class="task" data-task-description="@task.Description" aria-haspopup="dialog">
-                                    <small>@task.Id</small>
-                                    <strong>@task.Title</strong>
-                                </button>
-                            }
-                        </div>
-                    </section>
-                }
+            <div class="lp-billing" role="group" aria-label="Billing period">
+                <button type="button" data-billing="monthly" aria-pressed="true">Monthly</button>
+                <button type="button" data-billing="yearly" aria-pressed="false">Yearly <span data-save-badge hidden>Save 20%</span></button>
             </div>
         </div>
-        <div id="announcement" role="status" aria-live="polite" class="sr"></div>
-        <dialog id="sample-task-details" class="sample-task-details" aria-labelledby="sample-task-title">
-            <form method="dialog">
-                <button type="submit" class="sample-task-close" aria-label="Close task details" autofocus>
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                </button>
-            </form>
-            <div class="sample-task-meta">
-                <span data-task-reference></span>
-                <span data-task-status></span>
-            </div>
-            <h2 id="sample-task-title"></h2>
-            <p data-task-description></p>
-        </dialog>
-    </section>
-</div>
-@section Scripts {
-    <script src="~/js/card-interaction.js" asp-append-version="true" defer></script>
-    <script src="~/js/landing.js" asp-append-version="true" defer></script>
-}
+
+        <div class="lp-plans">
+            @foreach (var plan in plans)
+            {
+                <article class="lp-plan @(plan.Popular ? "lp-plan--popular" : null)">
+                    @if (plan.Popular)
+                    {
+                        <span class="lp-plan__flag">Most popular</span>
+                    }
+                    <h3>@plan.Name</h3>
+                    <p class="lp-plan__desc">@plan.Description</p>
+                    <div class="lp-plan__price">
+                        <span>$</span>
+                        <strong data-plan-price data-monthly="@plan.Monthly">@(plan.Monthly == 0 ? "0" : plan.Monthly.ToString())</strong>
+                        <small>@(plan.Monthly == 0 ? "forever" : "/ user / mo")</small>
+                    </div>
+                    <ul>
+                        @foreach (var feature in plan.Features)
+                        {
+                            <li><i class="bi bi-check2" aria-hidden="true"></i> @feature</li>
+                        }
+                    </ul>
+                    <a class="lp-btn @(plan.Popular ? "lp-btn--coral" : "lp-btn--dark")" href="@startHref">Start a board</a>
+                </article>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="lp-cta">
+    <div class="lp-cta__inner">
+        <div>
+            <span class="lp-eyebrow">Start where you are</span>
+            <h2 class="lp-display">Give your work a place to move.</h2>
+        </div>
+        <div class="lp-cta__actions">
+            <a class="lp-btn lp-btn--coral" href="@startHref">@startLabel <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            @if (signedIn)
+            {
+                <a class="lp-btn lp-btn--ghost" href="@projectHref">Browse projects</a>
+            }
+            else
+            {
+                <a class="lp-btn lp-btn--ghost" href="@loginHref">Log in</a>
+            }
+        </div>
+    </div>
+</section>
