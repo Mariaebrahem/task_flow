@@ -28,23 +28,32 @@ public sealed class ActivityLogService : IActivityLogService
 
         take = Math.Clamp(take, 1, 200);
 
+        // Any active workspace member may read the workspace feed. Resources
+        // the person cannot open (private teams and projects) are filtered
+        // out below, so the feed never reveals a hidden name or event.
         var canRead = await _dbContext.WorkspaceMembers
             .AnyAsync(member =>
                 member.WorkspaceId == workspaceId &&
                 member.UserId == userId &&
                 member.IsActive &&
-                !member.Workspace.IsArchived &&
-                (member.Role == WorkspaceRole.Owner ||
-                 member.Role == WorkspaceRole.Admin));
+                !member.Workspace.IsArchived);
 
         if (!canRead)
         {
             return Array.Empty<ActivityLogItem>();
         }
 
+        var readableProjects = _dbContext.Projects.ReadableBy(userId);
+        var readableTeams = _dbContext.Teams.ReadableBy(userId);
+
         var rows = await _dbContext.ActivityLogs
             .AsNoTracking()
-            .Where(log => log.WorkspaceId == workspaceId)
+            .Where(log =>
+                log.WorkspaceId == workspaceId &&
+                (log.ProjectId == null ||
+                 readableProjects.Any(project => project.Id == log.ProjectId)) &&
+                (log.EntityType != ActivityEntityTypes.Team ||
+                 readableTeams.Any(team => team.Id == log.EntityId)))
             .OrderByDescending(log => log.CreatedAt)
             .Take(take)
             .Select(log => new

@@ -27,43 +27,12 @@ public sealed class BoardService : IBoardService
 
     private IQueryable<Project> GetAccessibleProjects(string userId)
     {
-        return _dbContext.Projects
-            .Where(project =>
-                !project.IsArchived &&
-                !project.Team.IsArchived &&
-                !project.Team.Workspace.IsArchived &&
-                (
-                    project.Team.Workspace.Members.Any(member =>
-                        member.UserId == userId &&
-                        member.IsActive &&
-                        (member.Role == WorkspaceRole.Owner ||
-                         member.Role == WorkspaceRole.Admin))
-                    ||
-                    project.Members.Any(member =>
-                        member.UserId == userId &&
-                        member.IsActive)
-                ));
+        return _dbContext.Projects.ReadableBy(userId);
     }
 
     private IQueryable<Project> GetManageableProjects(string userId)
     {
-        return _dbContext.Projects
-            .Where(project =>
-                !project.IsArchived &&
-                !project.Team.IsArchived &&
-                !project.Team.Workspace.IsArchived &&
-                (
-                    project.Team.Workspace.Members.Any(member =>
-                        member.UserId == userId &&
-                        member.IsActive &&
-                        (member.Role == WorkspaceRole.Owner ||
-                         member.Role == WorkspaceRole.Admin))
-                    ||
-                    project.Members.Any(member =>
-                        member.UserId == userId &&
-                        member.IsActive &&
-                        member.Role == ProjectRole.Manager)
-                ));
+        return _dbContext.Projects.ManageableBy(userId);
     }
 
     private async Task<bool> CanManageBoardAsync(
@@ -838,6 +807,7 @@ public sealed class BoardService : IBoardService
             .Where(board => board.Id == boardId)
             .Select(board => new BoardManagementState(
                 board.Project.Team.WorkspaceId,
+                // CanSee: mirrors ProjectAccess.ReadableBy.
                 board.Project.Team.Workspace.Members.Any(member =>
                     member.UserId == userId &&
                     member.IsActive &&
@@ -845,16 +815,26 @@ public sealed class BoardService : IBoardService
                      member.Role == WorkspaceRole.Admin)) ||
                 board.Project.Members.Any(member =>
                     member.UserId == userId &&
-                    member.IsActive),
+                    member.IsActive) ||
+                (!board.Project.IsPrivate &&
+                 !board.Project.Team.IsPrivate &&
+                 board.Project.Team.Workspace.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive)),
+                // CanManage: mirrors ProjectAccess.ManageableBy.
                 board.Project.Team.Workspace.Members.Any(member =>
                     member.UserId == userId &&
                     member.IsActive &&
                     (member.Role == WorkspaceRole.Owner ||
                      member.Role == WorkspaceRole.Admin)) ||
-                board.Project.Members.Any(member =>
-                    member.UserId == userId &&
-                    member.IsActive &&
-                    member.Role == ProjectRole.Manager),
+                (!board.Project.Team.Workspace.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive &&
+                     member.Role == WorkspaceRole.Viewer) &&
+                 board.Project.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive &&
+                     member.Role == ProjectRole.Manager)),
                 board.IsArchived,
                 board.IsDefault,
                 board.Project.IsArchived ||
@@ -864,8 +844,8 @@ public sealed class BoardService : IBoardService
     }
 
     // WorkspaceId      = the workspace that owns the board's project, for activity logs
-    // CanSee           = Workspace Owner/Admin or any active project member
-    // CanManage        = Workspace Owner/Admin or an active Project Manager
+    // CanSee           = ProjectAccess.ReadableBy rule
+    // CanManage        = ProjectAccess.ManageableBy rule
     // IsParentArchived = the project, its team or its workspace is archived
     private sealed record BoardManagementState(
         Guid WorkspaceId,

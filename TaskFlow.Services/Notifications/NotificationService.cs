@@ -1,6 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
+using TaskFlow.Services.Activity;
 using TaskFlow.Services.Notifications.Models;
+using TaskFlow.Services.Projects;
+using TaskFlow.Services.Teams;
 
 namespace TaskFlow.Services.Notifications;
 
@@ -39,6 +42,8 @@ public sealed class NotificationService : INotificationService
             query = query.Where(notification => !notification.IsRead);
         }
 
+        query = ApplyVisibilityFilter(query, userId);
+
         return await query
             .OrderByDescending(notification => notification.CreatedAt)
             .Take(take)
@@ -65,13 +70,16 @@ public sealed class NotificationService : INotificationService
 
         var now = DateTime.UtcNow;
 
-        return await _dbContext.Notifications
-            .AsNoTracking()
-            .CountAsync(notification =>
-                notification.UserId == userId &&
-                !notification.IsRead &&
-                (notification.ExpiresAt == null ||
-                 notification.ExpiresAt > now));
+        return await ApplyVisibilityFilter(
+                _dbContext.Notifications
+                    .AsNoTracking()
+                    .Where(notification =>
+                        notification.UserId == userId &&
+                        !notification.IsRead &&
+                        (notification.ExpiresAt == null ||
+                         notification.ExpiresAt > now)),
+                userId)
+            .CountAsync();
     }
 
     public async Task<bool> MarkAsReadAsync(
@@ -119,6 +127,13 @@ public sealed class NotificationService : INotificationService
                 notification.UserId == userId);
 
         if (notification is null)
+        {
+            return null;
+        }
+
+        // A stale notification must not send the user to a private resource
+        // they can no longer open.
+        if (!await CanOpenAsync(notification, userId))
         {
             return null;
         }

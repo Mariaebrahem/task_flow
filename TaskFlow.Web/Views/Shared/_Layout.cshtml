@@ -8,7 +8,7 @@
     var picture = currentUser?.ProfilePictureUrl;
     var controllerName = ViewContext.RouteData.Values["controller"]?.ToString();
     var localPicture = !string.IsNullOrWhiteSpace(picture) && Url.IsLocalUrl(picture);
-    var onProduct = controllerName == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+    var onHome = controllerName == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
     var appShell = currentUser is not null && !accountShell && controllerName != "Home";
     var setupOnly = appShell && controllerName == "Dashboard" && Context.Request.Query["setup"] == "welcome";
     var setupUrl = Url.Action("Index", "Dashboard", new { setup = "welcome" });
@@ -41,7 +41,7 @@
         <link rel="stylesheet" href="~/css/account.css" asp-append-version="true" />
     }
 </head>
-<body class="@(accountShell ? "account-page" : onProduct ? "landing-page" : appShell ? "product-page signed-in-app" : "product-page") @(setupOnly ? "first-board-setup" : null)">
+<body class="@(accountShell ? "account-page" : onHome ? "landing-page" : appShell ? "product-page signed-in-app" : "product-page") @(setupOnly ? "first-board-setup" : null)">
     <a class="skip-link" href="#content">Skip to content</a>
     @if (appShell)
     {
@@ -65,7 +65,7 @@
                     <div id="navigation" class="navbar-collapse collapse">
                         <ul class="navbar-nav nav-segments">
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Home" asp-action="Index" aria-current="@(onProduct ? "page" : null)">Product</a>
+                                <a class="nav-link" asp-controller="Home" asp-action="Index" aria-current="@(onHome ? "page" : null)">Home</a>
                             </li>
                             <li class="nav-item">
                                 @if (signedIn)
@@ -80,9 +80,6 @@
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link" asp-controller="Home" asp-action="Index" asp-fragment="work-map">Workflow</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Home" asp-action="Index" asp-fragment="pricing">Pricing</a>
                             </li>
                         </ul>
                         @if (signedIn)
@@ -224,7 +221,7 @@
             <i class="bi bi-chat-dots" aria-hidden="true"></i><i class="bi bi-x-lg" aria-hidden="true"></i>
         </button>
     }
-    else if (onProduct)
+    else if (onHome)
     {
         <a class="assistant-launcher" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Index", "AiBuilder")"
            aria-label="Log in to open Flow Assistant" title="Log in to open Flow Assistant">

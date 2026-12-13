@@ -42,16 +42,14 @@ Supports drag-and-drop reordering, card details, checklists, and comments.
 
 ---
 
-## 4. Authentication & Account Recovery (`AccountController`)
+## 4. Authentication (`AccountController`)
 
-Powered by **ASP.NET Core Identity** and **Gmail SMTP**.
+Powered by **ASP.NET Core Identity**.
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` / `POST` | `/Account/Register` | Registers a new user account and initializes security stamps. |
 | `GET` / `POST` | `/Account/Login` | Authenticates user credentials and issues session cookies. |
-| `GET` / `POST` | `/Account/ForgotPassword` | Generates a secure password reset token and emails the reset link via SMTP. |
-| `GET` / `POST` | `/Account/ResetPassword` | Validates the reset token and updates the user's password. |
 
 ---
 

@@ -28,29 +28,10 @@ public sealed class ProjectService : IProjectService
             return Array.Empty<ProjectListItem>();
         }
 
-        var workspaceAccess = _dbContext.WorkspaceMembers
-            .Where(member =>
-                member.UserId == userId &&
-                member.IsActive &&
-                !member.Workspace.IsArchived &&
-                (member.Role == WorkspaceRole.Owner ||
-                 member.Role == WorkspaceRole.Admin));
-
-        var projectAccess = _dbContext.ProjectMembers
-            .Where(member =>
-                member.UserId == userId &&
-                member.IsActive &&
-                !member.Project.IsArchived &&
-                !member.Project.Team.IsArchived &&
-                !member.Project.Team.Workspace.IsArchived);
-
         var query = _dbContext.Projects
             .AsNoTracking()
-            .Where(project =>
-                project.TeamId == teamId &&
-                !project.IsArchived &&
-                !project.Team.IsArchived &&
-                !project.Team.Workspace.IsArchived);
+            .Where(project => project.TeamId == teamId)
+            .ReadableBy(userId);
 
         if (expectedWorkspaceId.HasValue)
         {
@@ -59,11 +40,6 @@ public sealed class ProjectService : IProjectService
         }
 
         return await query
-            .Where(project =>
-                workspaceAccess.Any(member =>
-                    member.WorkspaceId == project.Team.WorkspaceId) ||
-                projectAccess.Any(member =>
-                    member.ProjectId == project.Id))
             .OrderBy(project => project.Name)
             .Select(project => new ProjectListItem(
                 project.Id,
@@ -72,6 +48,7 @@ public sealed class ProjectService : IProjectService
                 project.Name,
                 project.Description,
                 project.Status,
+                project.IsPrivate,
                 project.Members
                     .Where(member =>
                         member.UserId == userId && member.IsActive)
@@ -132,11 +109,8 @@ public sealed class ProjectService : IProjectService
 
         var query = _dbContext.Projects
             .AsNoTracking()
-            .Where(project =>
-                project.Id == projectId &&
-                !project.IsArchived &&
-                !project.Team.IsArchived &&
-                !project.Team.Workspace.IsArchived);
+            .Where(project => project.Id == projectId)
+            .ReadableBy(userId);
 
         if (expectedTeamId.HasValue)
         {
@@ -145,15 +119,6 @@ public sealed class ProjectService : IProjectService
         }
 
         return await query
-            .Where(project =>
-                project.Team.Workspace.Members.Any(member =>
-                    member.UserId == userId &&
-                    member.IsActive &&
-                    (member.Role == WorkspaceRole.Owner ||
-                     member.Role == WorkspaceRole.Admin)) ||
-                project.Members.Any(member =>
-                    member.UserId == userId &&
-                    member.IsActive))
             .Select(project => new ProjectDetails(
                 project.Id,
                 project.TeamId,
@@ -163,6 +128,7 @@ public sealed class ProjectService : IProjectService
                 project.Name,
                 project.Description,
                 project.Status,
+                project.IsPrivate,
                 project.Members
                     .Where(member =>
                         member.UserId == userId && member.IsActive)
@@ -178,7 +144,8 @@ public sealed class ProjectService : IProjectService
         Guid? expectedWorkspaceId,
         string userId,
         string name,
-        string? description)
+        string? description,
+        bool isPrivate = false)
     {
         if (teamId == Guid.Empty ||
             string.IsNullOrWhiteSpace(userId))
@@ -259,7 +226,8 @@ public sealed class ProjectService : IProjectService
             Description = normalizedDescription,
             Status = ProjectStatus.Planned,
             CreatedAt = DateTime.UtcNow,
-            IsArchived = false
+            IsArchived = false,
+            IsPrivate = isPrivate
         };
 
         var membership = new ProjectMember
@@ -304,12 +272,9 @@ public sealed class ProjectService : IProjectService
         if (project is null)
             return Array.Empty<ProjectMemberItem>();
 
-        var canView =
-            await IsWorkspaceAdminAsync(project.Team.WorkspaceId, userId) ||
-            await _dbContext.ProjectMembers.AnyAsync(member =>
-                member.ProjectId == projectId &&
-                member.UserId == userId &&
-                member.IsActive);
+        var canView = await _dbContext.Projects
+            .ReadableBy(userId)
+            .AnyAsync(item => item.Id == projectId);
 
         if (!canView)
             return Array.Empty<ProjectMemberItem>();
@@ -628,15 +593,9 @@ public sealed class ProjectService : IProjectService
         if (string.IsNullOrWhiteSpace(actorUserId))
             return false;
 
-        return await IsWorkspaceAdminAsync(
-                   project.Team.WorkspaceId,
-                   actorUserId)
-               ||
-               await _dbContext.ProjectMembers.AnyAsync(member =>
-                   member.ProjectId == project.Id &&
-                   member.UserId == actorUserId &&
-                   member.IsActive &&
-                   member.Role == ProjectRole.Manager);
+        return await _dbContext.Projects
+            .ManageableBy(actorUserId)
+            .AnyAsync(item => item.Id == project.Id);
     }
     public async Task<bool> CanManageProjectMembersAsync(
     Guid projectId,
@@ -678,7 +637,8 @@ public sealed class ProjectService : IProjectService
         string name,
         string? description,
         DateTime? startDate,
-        DateTime? endDate)
+        DateTime? endDate,
+        bool isPrivate)
     {
         var state = await GetProjectManagementStateAsync(projectId, actorUserId);
 
@@ -738,6 +698,7 @@ public sealed class ProjectService : IProjectService
         project.Description = normalizedDescription;
         project.StartDate = start;
         project.EndDate = end;
+        project.IsPrivate = isPrivate;
         project.UpdatedAt = DateTime.UtcNow;
 
         _dbContext.LogActivity(
@@ -1134,6 +1095,7 @@ public sealed class ProjectService : IProjectService
             .Where(project => project.Id == projectId)
             .Select(project => new ProjectManagementState(
                 project.Team.WorkspaceId,
+                // CanSee: mirrors ProjectAccess.ReadableBy.
                 project.Team.Workspace.Members.Any(member =>
                     member.UserId == userId &&
                     member.IsActive &&
@@ -1141,24 +1103,34 @@ public sealed class ProjectService : IProjectService
                      member.Role == WorkspaceRole.Admin)) ||
                 project.Members.Any(member =>
                     member.UserId == userId &&
-                    member.IsActive),
+                    member.IsActive) ||
+                (!project.IsPrivate &&
+                 !project.Team.IsPrivate &&
+                 project.Team.Workspace.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive)),
+                // CanManage: mirrors ProjectAccess.ManageableBy.
                 project.Team.Workspace.Members.Any(member =>
                     member.UserId == userId &&
                     member.IsActive &&
                     (member.Role == WorkspaceRole.Owner ||
                      member.Role == WorkspaceRole.Admin)) ||
-                project.Members.Any(member =>
-                    member.UserId == userId &&
-                    member.IsActive &&
-                    member.Role == ProjectRole.Manager),
+                (!project.Team.Workspace.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive &&
+                     member.Role == WorkspaceRole.Viewer) &&
+                 project.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive &&
+                     member.Role == ProjectRole.Manager)),
                 project.IsArchived,
                 project.Team.IsArchived || project.Team.Workspace.IsArchived))
             .SingleOrDefaultAsync();
     }
 
     // WorkspaceId      = the workspace that owns the project, for activity logs
-    // CanSee           = ProjectAccess.ReadableBy rule (Owner/Admin or any member)
-    // CanManage        = ProjectAccess.ManageableBy rule (Owner/Admin or Manager)
+    // CanSee           = ProjectAccess.ReadableBy rule
+    // CanManage        = ProjectAccess.ManageableBy rule
     // IsParentArchived = the team or its workspace is archived
     private sealed record ProjectManagementState(
         Guid WorkspaceId,

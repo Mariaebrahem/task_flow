@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TaskFlow.Services.Teams;
+using TaskFlow.Services.Teams.Models;
 using TaskFlow.Services.Workspaces;
 using TaskFlow.Web.Models;
 
@@ -10,14 +12,18 @@ namespace TaskFlow.Web.Controllers;
 public sealed class WorkspaceController : Controller
 {
     private readonly IWorkspaceService _workspaceService;
+    private readonly ITeamService _teamService;
 
-    public WorkspaceController(IWorkspaceService workspaceService)
+    public WorkspaceController(
+        IWorkspaceService workspaceService,
+        ITeamService teamService)
     {
         _workspaceService = workspaceService;
+        _teamService = teamService;
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? browse)
     {
         var userId = GetCurrentUserId();
         if (userId is null)
@@ -26,7 +32,29 @@ public sealed class WorkspaceController : Controller
         }
 
         var workspaces = await _workspaceService.GetUserWorkspacesAsync(userId);
-        return View(new WorkspaceListViewModel { Workspaces = workspaces });
+
+        var teamsByWorkspace = new Dictionary<Guid, IReadOnlyList<TeamListItem>>();
+        if (string.Equals(browse, "teams", StringComparison.OrdinalIgnoreCase) &&
+            workspaces.Count > 0)
+        {
+            var teams = await _teamService.GetTeamsForWorkspacesAsync(
+                workspaces.Select(workspace => workspace.Id).ToArray(),
+                userId);
+
+            teamsByWorkspace = teams
+                .GroupBy(team => team.WorkspaceId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => (IReadOnlyList<TeamListItem>)group
+                        .OrderBy(team => team.Name)
+                        .ToArray());
+        }
+
+        return View(new WorkspaceListViewModel
+        {
+            Workspaces = workspaces,
+            TeamsByWorkspace = teamsByWorkspace
+        });
     }
 
     [HttpGet]

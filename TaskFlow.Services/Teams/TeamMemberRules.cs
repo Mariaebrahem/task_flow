@@ -32,7 +32,8 @@ public static class TeamMemberRules
         TeamRole? teamRole)
     {
         return workspaceRole is WorkspaceRole.Owner or WorkspaceRole.Admin
-            || teamRole == TeamRole.Lead;
+            || (workspaceRole != WorkspaceRole.Viewer &&
+                teamRole == TeamRole.Lead);
     }
 
     public static IReadOnlyList<TeamRole> AssignableRoles(
@@ -44,7 +45,8 @@ public static class TeamMemberRules
             return ManagerRoles;
         }
 
-        if (teamRole == TeamRole.Lead)
+        if (workspaceRole != WorkspaceRole.Viewer &&
+            teamRole == TeamRole.Lead)
         {
             return LeadRoles;
         }
@@ -72,6 +74,8 @@ public static class TeamMemberRules
             return true;
         }
 
-        return teamRole == TeamRole.Lead && targetRole != TeamRole.Lead;
+        return workspaceRole != WorkspaceRole.Viewer &&
+            teamRole == TeamRole.Lead &&
+            targetRole != TeamRole.Lead;
     }
 }

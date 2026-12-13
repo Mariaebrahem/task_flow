@@ -9,4 +9,5 @@ public sealed record ProjectListItem(
     string Name,
     string? Description,
     ProjectStatus Status,
+    bool IsPrivate,
     ProjectRole? CurrentUserRole);

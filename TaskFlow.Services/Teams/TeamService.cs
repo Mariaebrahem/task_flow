@@ -25,35 +25,46 @@ public sealed class TeamService : ITeamService
             return Array.Empty<TeamListItem>();
         }
 
-        var workspaceAccess = _dbContext.WorkspaceMembers
-            .Where(member =>
-                member.WorkspaceId == workspaceId &&
-                member.UserId == userId &&
-                member.IsActive &&
-                !member.Workspace.IsArchived);
-
-        var teamAccess = _dbContext.TeamMembers
-            .Where(member =>
-                member.UserId == userId &&
-                member.IsActive &&
-                member.Team.WorkspaceId == workspaceId &&
-                !member.Team.IsArchived &&
-                !member.Team.Workspace.IsArchived);
-
         return await _dbContext.Teams
             .AsNoTracking()
-            .Where(team =>
-                team.WorkspaceId == workspaceId &&
-                !team.IsArchived &&
-                (workspaceAccess.Any(member =>
-                    member.Role == WorkspaceRole.Owner || member.Role == WorkspaceRole.Admin) ||
-                 teamAccess.Any(member => member.TeamId == team.Id)))
+            .Where(team => team.WorkspaceId == workspaceId)
+            .ReadableBy(userId)
             .OrderBy(team => team.Name)
             .Select(team => new TeamListItem(
                 team.Id,
                 team.WorkspaceId,
                 team.Name,
                 team.Description,
+                team.IsPrivate,
+                team.Members
+                    .Where(member => member.UserId == userId && member.IsActive)
+                    .Select(member => (TeamRole?)member.Role)
+                    .FirstOrDefault()))
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<TeamListItem>> GetTeamsForWorkspacesAsync(
+        IReadOnlyCollection<Guid> workspaceIds,
+        string userId)
+    {
+        if (workspaceIds is null ||
+            workspaceIds.Count == 0 ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<TeamListItem>();
+        }
+
+        return await _dbContext.Teams
+            .AsNoTracking()
+            .Where(team => workspaceIds.Contains(team.WorkspaceId))
+            .ReadableBy(userId)
+            .OrderBy(team => team.Name)
+            .Select(team => new TeamListItem(
+                team.Id,
+                team.WorkspaceId,
+                team.Name,
+                team.Description,
+                team.IsPrivate,
                 team.Members
                     .Where(member => member.UserId == userId && member.IsActive)
                     .Select(member => (TeamRole?)member.Role)
@@ -73,10 +84,7 @@ public sealed class TeamService : ITeamService
 
         var query = _dbContext.Teams
             .AsNoTracking()
-            .Where(team =>
-                team.Id == teamId &&
-                !team.IsArchived &&
-                !team.Workspace.IsArchived);
+            .Where(team => team.Id == teamId);
 
         if (expectedWorkspaceId.HasValue)
         {
@@ -84,20 +92,14 @@ public sealed class TeamService : ITeamService
         }
 
         return await query
-            .Where(team =>
-                team.Workspace.Members.Any(member =>
-                    member.UserId == userId &&
-                    member.IsActive &&
-                    (member.Role == WorkspaceRole.Owner || member.Role == WorkspaceRole.Admin)) ||
-                team.Members.Any(member =>
-                    member.UserId == userId &&
-                    member.IsActive))
+            .ReadableBy(userId)
             .Select(team => new TeamDetails(
                 team.Id,
                 team.WorkspaceId,
                 team.Workspace.Name,
                 team.Name,
                 team.Description,
+                team.IsPrivate,
                 team.Members
                     .Where(member => member.UserId == userId && member.IsActive)
                     .Select(member => (TeamRole?)member.Role)
@@ -541,7 +543,8 @@ public sealed class TeamService : ITeamService
         Guid workspaceId,
         string userId,
         string name,
-        string? description)
+        string? description,
+        bool isPrivate = false)
     {
         if (workspaceId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
         {
@@ -580,7 +583,8 @@ public sealed class TeamService : ITeamService
             Name = trimmedName,
             Description = normalizedDescription,
             CreatedAt = DateTime.UtcNow,
-            IsArchived = false
+            IsArchived = false,
+            IsPrivate = isPrivate
         };
 
         var membership = new TeamMember
@@ -648,7 +652,8 @@ public sealed class TeamService : ITeamService
         Guid teamId,
         string userId,
         string name,
-        string? description)
+        string? description,
+        bool isPrivate)
     {
         var state = await GetTeamAccessStateAsync(teamId, userId);
 
@@ -695,6 +700,7 @@ public sealed class TeamService : ITeamService
 
         team.Name = trimmedName;
         team.Description = normalizedDescription;
+        team.IsPrivate = isPrivate;
         team.UpdatedAt = DateTime.UtcNow;
 
         _dbContext.LogActivity(
@@ -951,20 +957,24 @@ public sealed class TeamService : ITeamService
                     .Select(member => (TeamRole?)member.Role)
                     .FirstOrDefault(),
                 team.IsArchived,
+                team.IsPrivate,
                 team.Workspace.IsArchived))
             .SingleOrDefaultAsync();
     }
 
-    // A user can see a team when they are a Workspace Owner/Admin or an
-    // active member of the team (same rule GetTeamAsync uses).
+    // A user can see a standard team as soon as they are an active workspace
+    // member. A private team requires a Workspace Owner/Admin role or an
+    // active team membership.
     private sealed record TeamAccessState(
         WorkspaceRole? WorkspaceMemberRole,
         TeamRole? TeamMemberRole,
         bool IsTeamArchived,
+        bool IsPrivate,
         bool IsWorkspaceArchived)
     {
         public bool IsVisible =>
             WorkspaceMemberRole is WorkspaceRole.Owner or WorkspaceRole.Admin ||
-            TeamMemberRole is not null;
+            TeamMemberRole is not null ||
+            (WorkspaceMemberRole is not null && !IsPrivate);
     }
 }

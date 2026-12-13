@@ -7,4 +7,5 @@ public sealed record TeamListItem(
     Guid WorkspaceId,
     string Name,
     string? Description,
+    bool IsPrivate,
     TeamRole? CurrentUserRole);

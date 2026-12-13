@@ -24,6 +24,10 @@ public class TeamConfiguration : IEntityTypeConfiguration<Team>
         builder.Property(t => t.IsArchived)
             .IsRequired();
 
+        builder.Property(t => t.IsPrivate)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         // Workspace - Team relationship
         builder.HasOne(t => t.Workspace)
             .WithMany(w => w.Teams)

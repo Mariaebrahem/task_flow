@@ -48,14 +48,9 @@ public class ActivityController : Controller
             return NotFound();
         }
 
-        // Mirrors GetWorkspaceActivityAsync: only active Owners and Admins
-        // may read workspace activity.
-        if (workspace.Role != WorkspaceRole.Owner &&
-            workspace.Role != WorkspaceRole.Admin)
-        {
-            return Forbid();
-        }
-
+        // Mirrors GetWorkspaceActivityAsync: every active workspace member
+        // may read the feed; private resources are filtered by the service.
+        // Owners and Admins are members too, so no extra role check is needed.
         var items = await _activityLogService.GetWorkspaceActivityAsync(
             id,
             userId);

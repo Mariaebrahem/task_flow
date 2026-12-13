@@ -19,6 +19,11 @@ public class Team
 
     public bool IsArchived { get; set; } = false;
 
+    // Private teams are visible only to Workspace Owners/Admins and the
+    // team's own active members. Standard teams are visible to every active
+    // workspace member.
+    public bool IsPrivate { get; set; } = false;
+
     // Navigation Property
     public Workspace Workspace { get; set; } = null!;
     public ICollection<TeamMember> Members { get; set; }

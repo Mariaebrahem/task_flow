@@ -8,11 +8,21 @@ namespace TaskFlow.Services.Projects;
 /// Every rule also requires the project, its team and its workspace to be
 /// unarchived.
 ///
-///   ReadableBy    workspace Owner/Admin, or any active project member
-///   WritableBy    workspace Owner/Admin, or an active project Manager or Member
-///   ManageableBy  workspace Owner/Admin, or an active project Manager
+///   ReadableBy    any active workspace member for standard content,
+///                 Workspace Owner/Admin for everything, or an active member
+///                 of the project (or of its team when the team is private)
+///   WritableBy    Workspace Owner/Admin, or an active project Manager/Member.
+///                 A Workspace Viewer is always read-only.
+///   ManageableBy  Workspace Owner/Admin, or an active project Manager.
+///                 A Workspace Viewer is always read-only.
 ///
-/// Each level includes the one below it, so a Viewer can read but not write.
+/// Private projects are never visible to ordinary workspace members; private
+/// teams hide their projects unless the user is explicitly on the team or the
+/// project. Each level includes the one below it, so a Viewer can read but
+/// not write.
+///
+/// The rules are written out inline because EF Core has to translate them to
+/// SQL; helper method calls inside a query would not translate.
 /// </summary>
 internal static class ProjectAccess
 {
@@ -25,11 +35,15 @@ internal static class ProjectAccess
                 member.UserId == userId &&
                 member.IsActive &&
                 (member.Role == WorkspaceRole.Owner ||
-                 member.Role == WorkspaceRole.Admin))
-            ||
+                 member.Role == WorkspaceRole.Admin)) ||
             project.Members.Any(member =>
                 member.UserId == userId &&
-                member.IsActive));
+                member.IsActive) ||
+            (!project.IsPrivate &&
+             !project.Team.IsPrivate &&
+             project.Team.Workspace.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive)));
     }
 
     public static IQueryable<Project> WritableBy(
@@ -41,13 +55,16 @@ internal static class ProjectAccess
                 member.UserId == userId &&
                 member.IsActive &&
                 (member.Role == WorkspaceRole.Owner ||
-                 member.Role == WorkspaceRole.Admin))
-            ||
-            project.Members.Any(member =>
-                member.UserId == userId &&
-                member.IsActive &&
-                (member.Role == ProjectRole.Manager ||
-                 member.Role == ProjectRole.Member)));
+                 member.Role == WorkspaceRole.Admin)) ||
+            (!project.Team.Workspace.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive &&
+                 member.Role == WorkspaceRole.Viewer) &&
+             project.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive &&
+                 (member.Role == ProjectRole.Manager ||
+                  member.Role == ProjectRole.Member))));
     }
 
     public static IQueryable<Project> ManageableBy(
@@ -59,12 +76,15 @@ internal static class ProjectAccess
                 member.UserId == userId &&
                 member.IsActive &&
                 (member.Role == WorkspaceRole.Owner ||
-                 member.Role == WorkspaceRole.Admin))
-            ||
-            project.Members.Any(member =>
-                member.UserId == userId &&
-                member.IsActive &&
-                member.Role == ProjectRole.Manager));
+                 member.Role == WorkspaceRole.Admin)) ||
+            (!project.Team.Workspace.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive &&
+                 member.Role == WorkspaceRole.Viewer) &&
+             project.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive &&
+                 member.Role == ProjectRole.Manager)));
     }
 
     private static IQueryable<Project> Active(IQueryable<Project> projects)

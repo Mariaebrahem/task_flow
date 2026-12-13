@@ -8,6 +8,12 @@ public interface ITeamService
 {
     Task<IReadOnlyList<TeamListItem>> GetTeamsAsync(Guid workspaceId, string userId);
 
+    // Active teams across several workspaces in one query, so a page can show
+    // every team under every workspace without querying each workspace.
+    Task<IReadOnlyList<TeamListItem>> GetTeamsForWorkspacesAsync(
+        IReadOnlyCollection<Guid> workspaceIds,
+        string userId);
+
     Task<TeamDetails?> GetTeamAsync(Guid teamId, Guid? expectedWorkspaceId, string userId);
 
     // Everyone on the team, including inactive members. Empty when the team

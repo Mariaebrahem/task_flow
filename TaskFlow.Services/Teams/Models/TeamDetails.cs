@@ -8,4 +8,5 @@ public sealed record TeamDetails(
     string WorkspaceName,
     string Name,
     string? Description,
+    bool IsPrivate,
     TeamRole? CurrentUserRole);

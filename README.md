@@ -10,7 +10,7 @@
 - **Interactive Kanban Boards:** Drag-and-drop task cards across customizable columns with quick actions, checklists, due dates, comments, and `@mentions`.
 - **AI Workspace Assistant (Gemini):** Generate boards, task lists, and project structures automatically using natural language prompts.
 - **Real-Time Notifications:** Instant updates across team members powered by **SignalR**.
-- **Authentication & Account Recovery:** Full ASP.NET Core Identity authentication including Registration, Login, and **Forgot Password** recovery via Gmail SMTP.
+- **Authentication:** Full ASP.NET Core Identity authentication including Registration and Login.
 
 ---
 
@@ -38,7 +38,6 @@
 - [.NET SDK](https://dotnet.microsoft.com/download) (.NET 10.0 or compatible)
 - SQL Server / SQL Server Express
 - A Google Gemini API Key (for AI features)
-- A Gmail App Password (optional, for password reset emails)
 
 ### 1. Clone the Repository
 ```bash
@@ -55,10 +54,6 @@ dotnet user-secrets init --project TaskFlow.Web
 # Required for AI Workspace Assistant
 dotnet user-secrets set "Gemini:ApiKey" "YOUR_GEMINI_API_KEY" --project TaskFlow.Web
 dotnet user-secrets set "Gemini:Model" "gemini-3.5-flash-lite" --project TaskFlow.Web
-
-# Optional: Required for sending Forgot Password emails via Gmail SMTP
-dotnet user-secrets set "EmailSettings:SenderEmail" "your-email@gmail.com" --project TaskFlow.Web
-dotnet user-secrets set "EmailSettings:Password" "YOUR_16_CHAR_GMAIL_APP_PASSWORD" --project TaskFlow.Web
 ```
 
 ### 3. Apply Database Migrations

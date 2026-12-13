@@ -28,6 +28,10 @@ public class ProjectConfiguration
         builder.Property(p => p.IsArchived)
             .IsRequired();
 
+        builder.Property(p => p.IsPrivate)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         // Team - Project relationship
         builder.HasOne(p => p.Team)
             .WithMany(t => t.Projects)

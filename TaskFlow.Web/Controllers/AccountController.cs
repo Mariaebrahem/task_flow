@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using TaskFlow.Data.Entities;
 using TaskFlow.Web.Models;
-using TaskFlow.Web.Models.ViewModels;
-using TaskFlow.Web.Services;
 
 namespace TaskFlow.Web.Controllers;
 
@@ -12,16 +10,13 @@ public sealed class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
-    private readonly IEmailSender _emailSender;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager,
-        IEmailSender emailSender)
+        SignInManager<ApplicationUser> signInManager)
     {
         _userManager = userManager;
         _signInManager = signInManager;
-        _emailSender = emailSender;
     }
 
     [AllowAnonymous]
@@ -131,148 +126,12 @@ public sealed class AccountController : Controller
         return View(model);
     }
 
-    [AllowAnonymous]
-    [HttpGet]
-    public IActionResult ForgotPassword()
-    {
-        return View();
-    }
-
-    [AllowAnonymous]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(model);
-        }
-
-        var user = await _userManager.FindByEmailAsync(model.Email);
-        if (user is not null)
-        {
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var resetLink = Url.Action(
-                nameof(ResetPassword),
-                "Account",
-                new { email = user.Email, token },
-                Request.Scheme)
-                ?? throw new InvalidOperationException("Unable to generate the password reset link.");
-
-            var encodedResetLink = System.Net.WebUtility.HtmlEncode(resetLink);
-            var emailBody = $"<p>We received a request to reset your TaskFlow password.</p>" +
-                $"<p><a href=\"{encodedResetLink}\" style=\"display:inline-block;padding:12px 20px;background-color:#0d6efd;color:#ffffff;text-decoration:none;border-radius:6px;\">Reset password</a></p>" +
-                $"<p>If the button does not work, copy and paste this link into your browser:</p><p>{encodedResetLink}</p>";
-
-            try
-            {
-                await _emailSender.SendEmailAsync(
-                    user.Email!,
-                    "Reset your TaskFlow password",
-                    emailBody);
-            }
-            catch (Exception)
-            {
-                ModelState.AddModelError(string.Empty, "Email service is not configured on this machine. Please configure EmailSettings in user-secrets.");
-                return View(model);
-            }
-        }
-
-        return View("ForgotPasswordConfirmation");
-    }
-
-    [AllowAnonymous]
-    [HttpGet]
-    public IActionResult ForgotPasswordConfirmation()
-    {
-        return View();
-    }
-
-    [AllowAnonymous]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [ActionName(nameof(ForgotPasswordConfirmation))]
-    public IActionResult ForgotPasswordConfirmationPost()
-    {
-        return RedirectToAction(nameof(Login));
-    }
-
-    [AllowAnonymous]
-    [HttpGet]
-    public IActionResult ResetPassword(string? email, string? token)
-    {
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
-        {
-            return RedirectToAction(nameof(ForgotPassword));
-        }
-
-        return View(new ResetPasswordViewModel { Email = email, Token = token });
-    }
-
-    [AllowAnonymous]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(model);
-        }
-
-        var user = await _userManager.FindByEmailAsync(model.Email);
-        if (user is null)
-        {
-            ModelState.AddModelError(string.Empty, "Unable to reset the password for this account.");
-            return View(model);
-        }
-
-        var result = await _userManager.ResetPasswordAsync(user, model.Token, model.Password);
-        if (result.Succeeded)
-        {
-            return RedirectToAction(nameof(ResetPasswordConfirmation));
-        }
-
-        AddIdentityErrors(result);
-        return View(model);
-    }
-
-    [AllowAnonymous]
-    [HttpGet]
-    public IActionResult ResetPasswordConfirmation()
-    {
-        return View();
-    }
-
-    [AllowAnonymous]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [ActionName(nameof(ResetPasswordConfirmation))]
-    public IActionResult ResetPasswordConfirmationPost()
-    {
-        return RedirectToAction(nameof(Login));
-    }
-
-    [AllowAnonymous]
+    [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        if (User.Identity?.IsAuthenticated == true)
-        {
-            await _signInManager.SignOutAsync();
-        }
-        return RedirectToAction("Index", "Home");
-    }
-
-    [AllowAnonymous]
-    [HttpGet]
-    [ActionName(nameof(Logout))]
-    public async Task<IActionResult> LogoutGet()
-    {
-        if (User.Identity?.IsAuthenticated == true)
-        {
-            await _signInManager.SignOutAsync();
-        }
+        await _signInManager.SignOutAsync();
         return RedirectToAction("Index", "Home");
     }
 

@@ -15,7 +15,8 @@ public static class TeamManagementRules
 {
     public static bool CanEdit(WorkspaceRole? workspaceRole, TeamRole? teamRole)
         => (workspaceRole is WorkspaceRole.Owner or WorkspaceRole.Admin)
-           || teamRole == TeamRole.Lead;
+           || (workspaceRole != WorkspaceRole.Viewer &&
+               teamRole == TeamRole.Lead);
 
     public static bool CanArchive(WorkspaceRole? workspaceRole)
         => workspaceRole is WorkspaceRole.Owner or WorkspaceRole.Admin;

@@ -27,6 +27,11 @@ public class Project
 
     public bool IsArchived { get; set; } = false;
 
+    // Private projects are visible only to Workspace Owners/Admins and the
+    // project's own active members. Standard projects are visible to every
+    // active workspace member.
+    public bool IsPrivate { get; set; } = false;
+
     // Navigation Property
     public Team Team { get; set; } = null!;
     public ICollection<ProjectMember> Members { get; set; }
