@@ -132,6 +132,7 @@ public sealed class BoardService : IBoardService
                 CreatedAt = board.CreatedAt,
 
                 Columns = board.Columns
+                    .Where(column => !column.IsArchived)
                     .OrderBy(column => column.Position)
                     .Select(column => new BoardColumnItem
                     {
@@ -141,7 +142,9 @@ public sealed class BoardService : IBoardService
                         Position = column.Position,
                         WipLimit = column.WipLimit,
                         IsDefault = column.IsDefault,
-                        IsCompleted = column.IsCompleted
+                        IsCompleted = column.IsCompleted,
+                        IsArchived = false,
+                        ArchivedAt = null
                     })
                     .ToList()
             })
@@ -344,7 +347,7 @@ public sealed class BoardService : IBoardService
         }
 
         var nextPosition = await _dbContext.BoardColumns
-            .Where(column => column.BoardId == boardId)
+            .Where(column => column.BoardId == boardId && !column.IsArchived)
             .Select(column => (int?)column.Position)
             .MaxAsync() ?? -1;
 
@@ -416,6 +419,7 @@ public sealed class BoardService : IBoardService
             .Include(column => column.Board)
             .SingleOrDefaultAsync(column =>
                 column.Id == columnId &&
+                !column.IsArchived &&
                 !column.Board.IsArchived);
 
         if (column is null ||
@@ -465,7 +469,7 @@ public sealed class BoardService : IBoardService
         }
 
         var columns = await _dbContext.BoardColumns
-            .Where(column => column.BoardId == boardId)
+            .Where(column => column.BoardId == boardId && !column.IsArchived)
             .ToListAsync();
 
         // Every existing column must appear exactly once.
@@ -514,6 +518,120 @@ public sealed class BoardService : IBoardService
         }
 
     }
+
+    public async Task<bool> ArchiveColumnAsync(Guid columnId, string userId)
+    {
+        if (columnId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return false;
+        }
+
+        var column = await _dbContext.BoardColumns
+            .Include(item => item.Board)
+            .SingleOrDefaultAsync(item =>
+                item.Id == columnId &&
+                !item.IsArchived &&
+                !item.Board.IsArchived);
+
+        if (column is null ||
+            column.IsDefault ||
+            !await CanManageBoardAsync(column.BoardId, userId))
+        {
+            return false;
+        }
+
+        column.IsArchived = true;
+        column.ArchivedAt = DateTime.UtcNow;
+        column.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> UnarchiveColumnAsync(Guid columnId, string userId)
+    {
+        if (columnId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return false;
+        }
+
+        var column = await _dbContext.BoardColumns
+            .Include(item => item.Board)
+            .SingleOrDefaultAsync(item =>
+                item.Id == columnId &&
+                item.IsArchived &&
+                !item.Board.IsArchived);
+
+        if (column is null ||
+            !await CanManageBoardAsync(column.BoardId, userId))
+        {
+            return false;
+        }
+
+        var nextPosition = await _dbContext.BoardColumns
+            .Where(item =>
+                item.BoardId == column.BoardId &&
+                !item.IsArchived)
+            .Select(item => (int?)item.Position)
+            .MaxAsync() ?? -1;
+
+        column.IsArchived = false;
+        column.ArchivedAt = null;
+        column.UpdatedAt = DateTime.UtcNow;
+        column.Position = nextPosition + 1;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<IReadOnlyList<BoardColumnItem>> GetArchivedColumnsAsync(
+        Guid boardId,
+        string userId)
+    {
+        if (boardId == Guid.Empty || string.IsNullOrWhiteSpace(userId))
+        {
+            return Array.Empty<BoardColumnItem>();
+        }
+
+        if (!await CanManageBoardAsync(boardId, userId))
+        {
+            return Array.Empty<BoardColumnItem>();
+        }
+
+        return await _dbContext.BoardColumns
+            .AsNoTracking()
+            .Where(item => item.BoardId == boardId && item.IsArchived)
+            .OrderByDescending(item => item.ArchivedAt)
+            .ThenBy(item => item.Name)
+            .Select(item => new BoardColumnItem
+            {
+                Id = item.Id,
+                Name = item.Name,
+                Description = item.Description,
+                Position = item.Position,
+                WipLimit = item.WipLimit,
+                IsDefault = item.IsDefault,
+                IsCompleted = item.IsCompleted,
+                IsArchived = item.IsArchived,
+                ArchivedAt = item.ArchivedAt
+            })
+            .ToListAsync();
+    }
+
     public async Task<bool> CanManageProjectBoardsAsync(
     Guid projectId,
     string userId)
@@ -813,9 +931,19 @@ public sealed class BoardService : IBoardService
                     member.IsActive &&
                     (member.Role == WorkspaceRole.Owner ||
                      member.Role == WorkspaceRole.Admin)) ||
-                board.Project.Members.Any(member =>
-                    member.UserId == userId &&
-                    member.IsActive) ||
+                (board.Project.Team.Workspace.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive) &&
+                 board.Project.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive)) ||
+                (!board.Project.IsPrivate &&
+                 board.Project.Team.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive) &&
+                 board.Project.Team.Workspace.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive)) ||
                 (!board.Project.IsPrivate &&
                  !board.Project.Team.IsPrivate &&
                  board.Project.Team.Workspace.Members.Any(member =>
@@ -831,6 +959,9 @@ public sealed class BoardService : IBoardService
                      member.UserId == userId &&
                      member.IsActive &&
                      member.Role == WorkspaceRole.Viewer) &&
+                 board.Project.Team.Workspace.Members.Any(member =>
+                     member.UserId == userId &&
+                     member.IsActive) &&
                  board.Project.Members.Any(member =>
                      member.UserId == userId &&
                      member.IsActive &&
@@ -930,7 +1061,9 @@ public sealed class BoardService : IBoardService
                     .ThenInclude(project => project.Team)
             .SingleOrDefaultAsync(column =>
                 column.Id == targetColumnId &&
-                column.BoardId == boardId);
+                column.BoardId == boardId &&
+                !column.IsArchived &&
+                !column.Board.IsArchived);
 
         if (targetColumn is null)
         {

@@ -45,7 +45,8 @@ public interface ITeamService
         Guid workspaceId,
         string userId,
         string name,
-        string? description);
+        string? description,
+        bool isPrivate = false);
 
 
     // What the user may do to this team, or null when the team is not
@@ -59,7 +60,8 @@ public interface ITeamService
         Guid teamId,
         string userId,
         string name,
-        string? description);
+        string? description,
+        bool isPrivate = false);
 
     // Archive and restore: Workspace Owner/Admin. Nothing is deleted; the
     // team's projects stay as they are and are hidden with the team.

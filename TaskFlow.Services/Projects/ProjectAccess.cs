@@ -36,9 +36,19 @@ internal static class ProjectAccess
                 member.IsActive &&
                 (member.Role == WorkspaceRole.Owner ||
                  member.Role == WorkspaceRole.Admin)) ||
-            project.Members.Any(member =>
-                member.UserId == userId &&
-                member.IsActive) ||
+            (project.Team.Workspace.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive) &&
+             project.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive)) ||
+            (!project.IsPrivate &&
+             project.Team.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive) &&
+             project.Team.Workspace.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive)) ||
             (!project.IsPrivate &&
              !project.Team.IsPrivate &&
              project.Team.Workspace.Members.Any(member =>
@@ -60,6 +70,9 @@ internal static class ProjectAccess
                  member.UserId == userId &&
                  member.IsActive &&
                  member.Role == WorkspaceRole.Viewer) &&
+             project.Team.Workspace.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive) &&
              project.Members.Any(member =>
                  member.UserId == userId &&
                  member.IsActive &&
@@ -81,6 +94,9 @@ internal static class ProjectAccess
                  member.UserId == userId &&
                  member.IsActive &&
                  member.Role == WorkspaceRole.Viewer) &&
+             project.Team.Workspace.Members.Any(member =>
+                 member.UserId == userId &&
+                 member.IsActive) &&
              project.Members.Any(member =>
                  member.UserId == userId &&
                  member.IsActive &&

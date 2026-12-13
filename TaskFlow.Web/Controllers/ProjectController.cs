@@ -163,7 +163,8 @@ public sealed class ProjectController : Controller
             team.WorkspaceId,
             userId,
             model.Name,
-            model.Description);
+            model.Description,
+            model.IsPrivate);
 
         if (!result.Succeeded || result.ProjectId is null)
         {
@@ -383,7 +384,8 @@ public sealed class ProjectController : Controller
             Name = project.Name,
             Description = project.Description,
             StartDate = project.StartDate,
-            EndDate = project.EndDate
+            EndDate = project.EndDate,
+            IsPrivate = project.IsPrivate
         });
     }
 
@@ -408,7 +410,8 @@ public sealed class ProjectController : Controller
             model.Name,
             model.Description,
             model.StartDate,
-            model.EndDate);
+            model.EndDate,
+            model.IsPrivate);
 
         if (!result.Succeeded)
         {

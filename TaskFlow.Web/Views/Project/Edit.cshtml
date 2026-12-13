@@ -23,7 +23,7 @@
                         <span asp-validation-for="Description" class="text-danger"></span>
                     </div>
 
-                    <div class="row g-3 mb-4">
+                    <div class="row g-3 mb-3">
                         <div class="col-12 col-sm-6">
                             <label asp-for="StartDate" class="form-label"></label>
                             <input asp-for="StartDate" type="date" class="form-control" />
@@ -34,6 +34,12 @@
                             <input asp-for="EndDate" type="date" class="form-control" />
                             <span asp-validation-for="EndDate" class="text-danger"></span>
                         </div>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="IsPrivate" class="form-check-input" />
+                        <label asp-for="IsPrivate" class="form-check-label"></label>
+                        <div class="form-text">Only workspace administrators and explicitly added project members can access a private project.</div>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2">

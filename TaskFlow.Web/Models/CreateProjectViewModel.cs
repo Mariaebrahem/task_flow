@@ -11,4 +11,7 @@ public sealed class CreateProjectViewModel
 
     [StringLength(2000)]
     public string? Description { get; set; }
+
+    [Display(Name = "Private project")]
+    public bool IsPrivate { get; set; }
 }

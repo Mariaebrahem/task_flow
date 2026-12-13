@@ -94,7 +94,8 @@ public sealed class TeamController : Controller
             workspaceId,
             userId,
             model.Name,
-            model.Description);
+            model.Description,
+            model.IsPrivate);
 
         if (!result.Succeeded || result.TeamId is null)
         {
@@ -286,7 +287,8 @@ public sealed class TeamController : Controller
         {
             Id = team.Id,
             Name = team.Name,
-            Description = team.Description
+            Description = team.Description,
+            IsPrivate = team.IsPrivate
         });
     }
 
@@ -312,7 +314,8 @@ public sealed class TeamController : Controller
             id,
             userId,
             model.Name,
-            model.Description);
+            model.Description,
+            model.IsPrivate);
 
         if (!result.Succeeded)
         {

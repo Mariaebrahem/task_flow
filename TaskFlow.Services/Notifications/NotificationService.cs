@@ -149,6 +149,57 @@ public sealed class NotificationService : INotificationService
         return notification.ActionUrl;
     }
 
+    private IQueryable<Data.Entities.Notification> ApplyVisibilityFilter(
+        IQueryable<Data.Entities.Notification> notifications,
+        string userId)
+    {
+        var readableTeams = _dbContext.Teams.ReadableBy(userId);
+        var readableProjects = _dbContext.Projects.ReadableBy(userId);
+
+        return notifications.Where(notification =>
+            notification.RelatedEntityType == null ||
+            notification.RelatedEntityId == null ||
+            (notification.RelatedEntityType == ActivityEntityTypes.Workspace &&
+             _dbContext.WorkspaceMembers.Any(member =>
+                 member.WorkspaceId == notification.RelatedEntityId &&
+                 member.UserId == userId &&
+                 member.IsActive)) ||
+            (notification.RelatedEntityType == ActivityEntityTypes.Team &&
+             readableTeams.Any(team => team.Id == notification.RelatedEntityId)) ||
+            (notification.RelatedEntityType == ActivityEntityTypes.Project &&
+             readableProjects.Any(project => project.Id == notification.RelatedEntityId)) ||
+            (notification.RelatedEntityType == ActivityEntityTypes.Board &&
+             _dbContext.Boards.Any(board =>
+                 board.Id == notification.RelatedEntityId &&
+                 readableProjects.Any(project => project.Id == board.ProjectId))) ||
+            (notification.RelatedEntityType == ActivityEntityTypes.Task &&
+             _dbContext.Tasks.Any(task =>
+                 task.Id == notification.RelatedEntityId &&
+                 readableProjects.Any(project => project.Id == task.BoardColumn.Board.ProjectId))) ||
+            (notification.RelatedEntityType == ActivityEntityTypes.Column &&
+             _dbContext.BoardColumns.Any(column =>
+                 column.Id == notification.RelatedEntityId &&
+                 readableProjects.Any(project => project.Id == column.Board.ProjectId))));
+    }
+
+    private async Task<bool> CanOpenAsync(
+        Data.Entities.Notification notification,
+        string userId)
+    {
+        if (notification.RelatedEntityType == null ||
+            notification.RelatedEntityId == null)
+        {
+            return true;
+        }
+
+        return await ApplyVisibilityFilter(
+                _dbContext.Notifications
+                    .AsNoTracking()
+                    .Where(item => item.Id == notification.Id),
+                userId)
+            .AnyAsync();
+    }
+
     public async Task<int> MarkAllAsReadAsync(string userId)
     {
         if (string.IsNullOrWhiteSpace(userId))

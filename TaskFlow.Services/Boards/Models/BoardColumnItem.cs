@@ -10,4 +10,6 @@ public class BoardColumnItem
     public int? WipLimit { get; set; }
     public bool IsDefault { get; set; }
     public bool IsCompleted { get; set; }
+    public bool IsArchived { get; set; }
+    public DateTime? ArchivedAt { get; set; }
 }

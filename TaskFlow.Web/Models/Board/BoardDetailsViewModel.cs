@@ -25,6 +25,9 @@ public class BoardDetailsViewModel
     public IReadOnlyList<BoardColumnItem> Columns { get; set; }
         = Array.Empty<BoardColumnItem>();
 
+    public IReadOnlyList<BoardColumnItem> ArchivedColumns { get; set; }
+        = Array.Empty<BoardColumnItem>();
+
     public Dictionary<Guid, IReadOnlyList<TaskListItem>> TasksByColumn { get; set; }
         = new();
 

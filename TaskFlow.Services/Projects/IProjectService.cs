@@ -26,7 +26,8 @@ public interface IProjectService
         Guid? expectedWorkspaceId,
         string userId,
         string name,
-        string? description);
+        string? description,
+        bool isPrivate = false);
 
     Task<IReadOnlyList<ProjectMemberItem>> GetProjectMembersAsync(
         Guid projectId,
@@ -67,7 +68,8 @@ public interface IProjectService
         string name,
         string? description,
         DateTime? startDate,
-        DateTime? endDate);
+        DateTime? endDate,
+        bool isPrivate = false);
 
     Task<ProjectMemberOperationResult> UpdateProjectStatusAsync(
         Guid projectId,

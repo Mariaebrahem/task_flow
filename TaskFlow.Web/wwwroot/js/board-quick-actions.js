@@ -665,9 +665,15 @@
                     case 'copy':
                         showToast('Copy list is not available because this board has no list-copy endpoint.');
                         break;
-                    case 'archive-list':
-                        showToast('Archive list is not available because this board has no list-archive endpoint.');
+                    case 'archive-list': {
+                        if (!requestConfirmation(`Archive the “${lane.dataset.columnName}” column? Its tasks will remain saved.`)) break;
+                        const columnInput = document.getElementById('archive-column-id');
+                        if (columnInput) {
+                            columnInput.value = lane.dataset.boardColumn;
+                            document.getElementById('archive-column-form')?.requestSubmit();
+                        }
                         break;
+                    }
                 }
             } catch (error) {
                 console.error('Board list action failed:', error);

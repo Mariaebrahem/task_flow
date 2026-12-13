@@ -182,6 +182,28 @@
         </details>
     }
 
+    @if (Model.CanManage && Model.ArchivedColumns.Count > 0)
+    {
+        <details class="column-editor mb-4">
+            <summary><i class="bi bi-archive" aria-hidden="true"></i> Archived columns (@Model.ArchivedColumns.Count)</summary>
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                @foreach (var archivedColumn in Model.ArchivedColumns)
+                {
+                    <form asp-controller="Board"
+                          asp-action="UnarchiveColumn"
+                          asp-route-boardId="@Model.Id"
+                          asp-route-columnId="@archivedColumn.Id"
+                          method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore @archivedColumn.Name
+                        </button>
+                    </form>
+                }
+            </div>
+        </details>
+    }
+
     <!-- Kanban Columns -->
     @if (canMoveTasks)
     {
@@ -576,6 +598,22 @@
                                     </form>
                                 </details>
 
+                                @if (!column.IsDefault)
+                                {
+                                    <form asp-controller="Board"
+                                          asp-action="ArchiveColumn"
+                                          asp-route-boardId="@Model.Id"
+                                          asp-route-columnId="@column.Id"
+                                          method="post"
+                                          class="mt-3"
+                                          onsubmit="return confirm('Archive this column? Its tasks will remain saved and the column can be restored later.');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            <i class="bi bi-archive me-1" aria-hidden="true"></i>Archive column
+                                        </button>
+                                    </form>
+                                }
+
                             </div>
                         }
 
@@ -592,6 +630,14 @@
             <h2 id="list-actions-title">List actions</h2>
             <button type="button" class="list-actions-close" aria-label="Close">×</button>
         </header>
+        <form id="archive-column-form"
+              asp-controller="Board"
+              asp-action="ArchiveColumn"
+              asp-route-boardId="@Model.Id"
+              method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="columnId" id="archive-column-id" value="" />
+        </form>
         <div class="list-actions-items">
             <button type="button" data-list-action="add"><i class="bi bi-plus-lg"></i> Add card</button>
             <button type="button" data-list-action="copy"><i class="bi bi-copy"></i> Copy list</button>

@@ -25,9 +25,12 @@ internal static class TeamAccess
                  member.IsActive &&
                  (member.Role == WorkspaceRole.Owner ||
                   member.Role == WorkspaceRole.Admin)) ||
-             team.Members.Any(member =>
-                 member.UserId == userId &&
-                 member.IsActive) ||
+             (team.Workspace.Members.Any(member =>
+                  member.UserId == userId &&
+                  member.IsActive) &&
+              team.Members.Any(member =>
+                  member.UserId == userId &&
+                  member.IsActive)) ||
              (!team.IsPrivate &&
               team.Workspace.Members.Any(member =>
                   member.UserId == userId &&

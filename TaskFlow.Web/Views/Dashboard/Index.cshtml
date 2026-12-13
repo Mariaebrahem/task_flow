@@ -1,7 +1,5 @@
 @model TaskFlow.Web.Models.DashboardViewModel
-@using System.Security.Claims
 @inject Microsoft.AspNetCore.Identity.UserManager<TaskFlow.Data.Entities.ApplicationUser> Users
-@inject TaskFlow.Services.Activity.IActivityLogService Activity
 @{
     var setup = Context.Request.Query["setup"].ToString();
     var inSetup = setup is "welcome" or "team" or "project" or "board" or "task";
@@ -30,13 +28,6 @@ else
 {
     var user = await Users.GetUserAsync(User);
     var name = user?.FirstName;
-    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    var activities = new List<TaskFlow.Services.Activity.Models.ActivityLogItem>();
-    foreach (var project in Model.Projects.Take(4))
-    {
-        activities.AddRange(await Activity.GetProjectActivityAsync(project.ProjectId, userId, take: 4));
-    }
-    var recent = activities.OrderByDescending(item => item.CreatedAt).Take(4).ToArray();
 
     <header class="app-page-heading">
         <div>
@@ -93,10 +84,6 @@ else
                         <progress max="100" value="@project.CompletionPercent" aria-label="@project.ProjectName completion"></progress>
                     </div>
                 }
-            </section>
-            <section class="app-panel" aria-labelledby="app-recent-activity">
-                <header><h2 id="app-recent-activity">Recent project activity</h2></header>
-                <partial name="~/Views/Activity/_ActivityFeed.cshtml" model="recent" />
             </section>
         </div>
     </div>

@@ -11,4 +11,7 @@ public sealed class CreateTeamViewModel
 
     [StringLength(1000)]
     public string? Description { get; set; }
+
+    [Display(Name = "Private team")]
+    public bool IsPrivate { get; set; }
 }

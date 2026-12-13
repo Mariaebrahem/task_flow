@@ -45,6 +45,14 @@ public interface IBoardService
         Guid boardId,
         string userId,
         IReadOnlyList<Guid> orderedColumnIds);
+
+    Task<bool> ArchiveColumnAsync(Guid columnId, string userId);
+
+    Task<bool> UnarchiveColumnAsync(Guid columnId, string userId);
+
+    Task<IReadOnlyList<BoardColumnItem>> GetArchivedColumnsAsync(
+        Guid boardId,
+        string userId);
     Task<bool> CanManageProjectBoardsAsync(
     Guid projectId,
     string userId);

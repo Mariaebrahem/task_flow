@@ -23,6 +23,9 @@ public sealed class EditProjectViewModel : IValidatableObject
     [Display(Name = "End date")]
     public DateTime? EndDate { get; set; }
 
+    [Display(Name = "Private project")]
+    public bool IsPrivate { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (StartDate.HasValue && EndDate.HasValue && EndDate.Value < StartDate.Value)

@@ -974,7 +974,8 @@ public sealed class TeamService : ITeamService
     {
         public bool IsVisible =>
             WorkspaceMemberRole is WorkspaceRole.Owner or WorkspaceRole.Admin ||
-            TeamMemberRole is not null ||
+            (WorkspaceMemberRole is not null &&
+             TeamMemberRole is not null) ||
             (WorkspaceMemberRole is not null && !IsPrivate);
     }
 }

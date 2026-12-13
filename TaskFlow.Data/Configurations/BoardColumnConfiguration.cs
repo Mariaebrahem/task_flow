@@ -33,6 +33,9 @@ public class BoardColumnConfiguration
         builder.Property(bc => bc.CreatedAt)
             .IsRequired();
 
+        builder.Property(bc => bc.IsArchived)
+            .IsRequired();
+
         // Board - BoardColumn relationship
         builder.HasOne(bc => bc.Board)
             .WithMany(b => b.Columns)

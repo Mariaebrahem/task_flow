@@ -7,6 +7,7 @@ using TaskFlow.Services.Projects;
 using TaskFlow.Web.Models.Boards;
 using TaskFlow.Services.Tasks;
 using TaskFlow.Services.Tasks.Assignments;
+using TaskFlow.Services.Boards.Models;
 namespace TaskFlow.Web.Controllers;
 
 [Authorize]
@@ -229,6 +230,10 @@ public sealed class BoardController : Controller
             return NotFound();
         }
 
+        var archivedColumns = canManage
+            ? await _boardService.GetArchivedColumnsAsync(board.Id, userId)
+            : Array.Empty<BoardColumnItem>();
+
         var tasksByColumn = new Dictionary<Guid, IReadOnlyList<TaskFlow.Services.Tasks.Models.TaskListItem>>();
 
         var columnsOpenToNewTasks = new HashSet<Guid>();
@@ -258,6 +263,7 @@ public sealed class BoardController : Controller
             IsDefault = board.IsDefault,
             CanManage = canManage,
             Columns = board.Columns,
+            ArchivedColumns = archivedColumns,
             TasksByColumn = tasksByColumn,
             ColumnsOpenToNewTasks = columnsOpenToNewTasks,
             CanManageAssignments = assignmentOptions.CanManageAssignments,
@@ -556,6 +562,44 @@ public sealed class BoardController : Controller
         return RedirectToAction(
             nameof(Details),
             new { id = boardId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ArchiveColumn(Guid boardId, Guid columnId)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var succeeded = await _boardService.ArchiveColumnAsync(columnId, userId);
+        TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] =
+            succeeded
+                ? "Column archived successfully."
+                : "The column could not be archived.";
+
+        return RedirectToAction(nameof(Details), new { id = boardId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnarchiveColumn(Guid boardId, Guid columnId)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var succeeded = await _boardService.UnarchiveColumnAsync(columnId, userId);
+        TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] =
+            succeeded
+                ? "Column restored successfully."
+                : "The column could not be restored.";
+
+        return RedirectToAction(nameof(Details), new { id = boardId });
     }
 
     // ---------------------------------------------------------

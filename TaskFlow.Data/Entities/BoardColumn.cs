@@ -23,6 +23,12 @@ public class BoardColumn
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    public DateTime? UpdatedAt { get; set; }
+
+    public bool IsArchived { get; set; } = false;
+
+    public DateTime? ArchivedAt { get; set; }
+
     // Navigation Properties
     public Board Board { get; set; } = null!;
     public ICollection<Task> Tasks { get; set; }
