@@ -382,3 +382,5 @@ secrets.json
 
 # Logs
 *.log
+**/appsettings.Production.json
+*.PublishSettings
