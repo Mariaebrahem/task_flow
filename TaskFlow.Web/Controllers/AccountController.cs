@@ -164,10 +164,18 @@ public sealed class AccountController : Controller
                 $"<p><a href=\"{encodedResetLink}\" style=\"display:inline-block;padding:12px 20px;background-color:#0d6efd;color:#ffffff;text-decoration:none;border-radius:6px;\">Reset password</a></p>" +
                 $"<p>If the button does not work, copy and paste this link into your browser:</p><p>{encodedResetLink}</p>";
 
-            await _emailSender.SendEmailAsync(
-                user.Email!,
-                "Reset your TaskFlow password",
-                emailBody);
+            try
+            {
+                await _emailSender.SendEmailAsync(
+                    user.Email!,
+                    "Reset your TaskFlow password",
+                    emailBody);
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError(string.Empty, "Email service is not configured on this machine. Please configure EmailSettings in user-secrets.");
+                return View(model);
+            }
         }
 
         return View("ForgotPasswordConfirmation");
@@ -244,12 +252,27 @@ public sealed class AccountController : Controller
         return RedirectToAction(nameof(Login));
     }
 
-    [Authorize]
+    [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        await _signInManager.SignOutAsync();
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            await _signInManager.SignOutAsync();
+        }
+        return RedirectToAction("Index", "Home");
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    [ActionName(nameof(Logout))]
+    public async Task<IActionResult> LogoutGet()
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            await _signInManager.SignOutAsync();
+        }
         return RedirectToAction("Index", "Home");
     }
 
