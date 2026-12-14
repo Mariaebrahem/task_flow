@@ -129,6 +129,7 @@ else
                                                aria-label="Open team @team.Name">
                                                 <i class="bi bi-columns-gap" aria-hidden="true"></i>
                                                 <span class="app-team-name">@team.Name</span>
+                                                <partial name="_ResourcePrivacyBadge" model="team.IsPrivate" />
                                                 @if (team.CurrentUserRole is not null)
                                                 {
                                                     <span class="app-status">@team.CurrentUserRole</span>

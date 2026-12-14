@@ -41,6 +41,10 @@ public static class NotificationTypeLabels
             NotificationType.RoleChange => "Role changed",
             NotificationType.CommentReply => "Reply",
             NotificationType.TaskUnassigned => "Unassigned",
+            NotificationType.TeamInvitation => "Team invitation",
+            NotificationType.ProjectInvitation => "Project invitation",
+            NotificationType.InvitationAccepted => "Invitation accepted",
+            NotificationType.InvitationDeclined => "Invitation declined",
             _ => "Notification"
         };
     }

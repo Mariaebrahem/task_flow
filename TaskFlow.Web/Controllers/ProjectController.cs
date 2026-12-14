@@ -2,6 +2,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TaskFlow.Services.Invitations;
+using TaskFlow.Services.Invitations.Models;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Teams.Models;
@@ -18,15 +20,18 @@ public sealed class ProjectController : Controller
     private readonly IProjectService _projectService;
     private readonly ITeamService _teamService;
     private readonly IWorkspaceService _workspaceService;
+    private readonly IInvitationService _invitationService;
 
     public ProjectController(
         IProjectService projectService,
         ITeamService teamService,
-        IWorkspaceService workspaceService)
+        IWorkspaceService workspaceService,
+        IInvitationService invitationService)
     {
         _projectService = projectService;
         _teamService = teamService;
         _workspaceService = workspaceService;
+        _invitationService = invitationService;
     }
 
     [HttpGet]
@@ -215,6 +220,13 @@ public sealed class ProjectController : Controller
                 project.Id,
                 userId);
 
+        var invitations = canManageMembers
+            ? await _invitationService.GetResourceInvitationsAsync(
+                InvitationResourceType.Project,
+                id,
+                userId)
+            : Array.Empty<ResourceInvitationItem>();
+
         return View(new ProjectDetailsViewModel
         {
             Id = project.Id,
@@ -225,6 +237,7 @@ public sealed class ProjectController : Controller
             Name = project.Name,
             Description = project.Description,
             Status = project.Status,
+            IsPrivate = project.IsPrivate,
             CurrentUserRole = project.CurrentUserRole,
             ///
             StartDate = project.StartDate,
@@ -233,7 +246,8 @@ public sealed class ProjectController : Controller
             ///
             CanManageMembers = canManageMembers,
             CanOpenTeam = canOpenTeam,
-            Members = members
+            Members = members,
+            PendingInvitations = invitations
         });
     }
 
@@ -256,7 +270,7 @@ public sealed class ProjectController : Controller
                 new { id = model.ProjectId });
         }
 
-        var result = await _projectService.AddProjectMemberAsync(
+        var result = await _invitationService.InviteToProjectAsync(
             model.ProjectId,
             userId,
             model.Email,
@@ -264,11 +278,13 @@ public sealed class ProjectController : Controller
 
         if (!result.Succeeded)
         {
-            TempData["Error"] = result.Error ?? "Unable to add the project member.";
+            TempData["Error"] = result.Error ?? "Unable to send the project invitation.";
         }
         else
         {
-            TempData["Success"] = "Project member added successfully.";
+            TempData["Success"] = result.AlreadyPending
+                ? "An invitation was already pending. Its role was updated."
+                : "Project invitation sent. Access starts when it is accepted.";
         }
 
         return RedirectToAction(

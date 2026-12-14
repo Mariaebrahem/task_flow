@@ -88,6 +88,7 @@ public sealed class ProjectService : IProjectService
                 project.Team.Name,
                 project.Team.WorkspaceId,
                 project.Team.Workspace.Name,
+                project.IsPrivate,
                 project.Members
                     .Where(member =>
                         member.UserId == userId && member.IsActive)

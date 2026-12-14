@@ -81,7 +81,13 @@
         <h2>Choose a project</h2>
         @foreach (var item in projects)
         {
-            <a class="app-search-result" href="@ProjectTarget(item)">@item.Name <small>@item.WorkspaceName · @item.TeamName</small></a>
+            <a class="app-search-result" href="@ProjectTarget(item)">
+                <span class="d-inline-flex align-items-center gap-1">
+                    <span>@item.Name</span>
+                    <partial name="_ResourcePrivacyBadge" model="item.IsPrivate" />
+                </span>
+                <small>@item.WorkspaceName · @item.TeamName</small>
+            </a>
         }
     }
     else if (workspace is null)
@@ -105,7 +111,13 @@
             var eligibleTeams = teams.Where(item => TeamManagementRules.CanEdit(workspace.Role, item.CurrentUserRole)).ToList();
             @foreach (var item in eligibleTeams)
             {
-                <a class="app-search-result" asp-controller="Project" asp-action="Create" asp-route-workspaceId="@workspace.Id" asp-route-teamId="@item.Id">@item.Name <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                <a class="app-search-result" asp-controller="Project" asp-action="Create" asp-route-workspaceId="@workspace.Id" asp-route-teamId="@item.Id">
+                    <span class="d-inline-flex align-items-center gap-1">
+                        <span>@item.Name</span>
+                        <partial name="_ResourcePrivacyBadge" model="item.IsPrivate" />
+                    </span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
             }
             @if (eligibleTeams.Count == 0)
             {
@@ -121,7 +133,13 @@
             <h2>Choose a project</h2>
             @foreach (var item in projects)
             {
-                <a class="app-search-result" href="@ProjectTarget(item)">@item.Name <small>@item.TeamName</small></a>
+                <a class="app-search-result" href="@ProjectTarget(item)">
+                    <span class="d-inline-flex align-items-center gap-1">
+                        <span>@item.Name</span>
+                        <partial name="_ResourcePrivacyBadge" model="item.IsPrivate" />
+                    </span>
+                    <small>@item.TeamName</small>
+                </a>
             }
             @if (projects.Count == 0)
             {

@@ -66,7 +66,12 @@
                         _ => Url.Action("Details", "Project", new { id = project.Id })
                     };
                     <tr data-filter-item data-status="@project.Status">
-                        <th scope="row">@project.Name</th>
+                        <th scope="row">
+                            <span class="d-inline-flex align-items-center gap-1">
+                                <span>@project.Name</span>
+                                <partial name="_ResourcePrivacyBadge" model="project.IsPrivate" />
+                            </span>
+                        </th>
                         <td>@project.TeamName</td>
                         <td>@project.WorkspaceName</td>
                         <td><span class="app-status">@(project.CurrentUserRole?.ToString() ?? "Workspace admin")</span></td>

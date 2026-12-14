@@ -1,6 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TaskFlow.Data.Enums;
+using TaskFlow.Services.Invitations;
+using TaskFlow.Services.Invitations.Models;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Teams.Models;
 using TaskFlow.Services.Workspaces;
@@ -13,13 +16,16 @@ public sealed class WorkspaceController : Controller
 {
     private readonly IWorkspaceService _workspaceService;
     private readonly ITeamService _teamService;
+    private readonly IInvitationService _invitationService;
 
     public WorkspaceController(
         IWorkspaceService workspaceService,
-        ITeamService teamService)
+        ITeamService teamService,
+        IInvitationService invitationService)
     {
         _workspaceService = workspaceService;
         _teamService = teamService;
+        _invitationService = invitationService;
     }
 
     [HttpGet]
@@ -111,6 +117,13 @@ public sealed class WorkspaceController : Controller
 
         var canManageMembers = await _workspaceService.CanManageWorkspaceMembersAsync(id, userId);
 
+        var invitations = canManageMembers
+            ? await _invitationService.GetResourceInvitationsAsync(
+                InvitationResourceType.Workspace,
+                id,
+                userId)
+            : Array.Empty<ResourceInvitationItem>();
+
         return View(new WorkspaceDetailsViewModel
         {
             Id = workspace.Id,
@@ -121,7 +134,8 @@ public sealed class WorkspaceController : Controller
             CanEdit = WorkspaceManagementRules.CanEdit(workspace.Role),
             CanArchive = WorkspaceManagementRules.CanArchive(workspace.Role),
             AssignableRoles = WorkspaceMemberRules.AssignableRoles(workspace.Role),
-            Members = members
+            Members = members,
+            PendingInvitations = invitations
         });
     }
 
@@ -142,7 +156,7 @@ public sealed class WorkspaceController : Controller
             return RedirectToAction(nameof(Details), new { id = model.WorkspaceId });
         }
 
-        var result = await _workspaceService.AddWorkspaceMemberAsync(
+        var result = await _invitationService.InviteToWorkspaceAsync(
             model.WorkspaceId,
             userId,
             model.Email,
@@ -150,11 +164,13 @@ public sealed class WorkspaceController : Controller
 
         if (result.Succeeded)
         {
-            TempData["Success"] = "Workspace member added successfully.";
+            TempData["Success"] = result.AlreadyPending
+                ? "An invitation was already pending. Its role was updated."
+                : "Workspace invitation sent. Access starts when it is accepted.";
         }
         else
         {
-            TempData["Error"] = result.Error ?? "Unable to add the workspace member.";
+            TempData["Error"] = result.Error ?? "Unable to send the workspace invitation.";
         }
 
         return RedirectToAction(nameof(Details), new { id = model.WorkspaceId });

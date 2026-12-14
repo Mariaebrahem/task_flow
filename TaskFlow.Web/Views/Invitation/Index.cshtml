@@ -1,0 +1,148 @@
+@model TaskFlow.Web.Models.InvitationListViewModel
+@using TaskFlow.Data.Enums
+@{
+    ViewData["Title"] = "Invitations";
+
+    string ResourceLabel(InvitationResourceType type) => type switch
+    {
+        InvitationResourceType.Team => "Team",
+        InvitationResourceType.Project => "Project",
+        _ => "Workspace"
+    };
+
+    string StatusLabel(InvitationStatus status) => status switch
+    {
+        InvitationStatus.Pending => "Pending",
+        InvitationStatus.Accepted => "Accepted",
+        InvitationStatus.Declined => "Declined",
+        InvitationStatus.Cancelled => "Cancelled",
+        InvitationStatus.Expired => "Expired",
+        InvitationStatus.Revoked => "Revoked",
+        _ => status.ToString()
+    };
+
+    var returnUrl = Context.Request.Path;
+}
+
+<div class="overview">
+    <header class="app-page-heading">
+        <div>
+            <h1>Invitations</h1>
+            <p>Workspace, team and project invitations waiting for your response.</p>
+        </div>
+        <a class="btn btn-outline-primary" asp-controller="Notification" asp-action="Index">
+            <i class="bi bi-bell" aria-hidden="true"></i> Notifications
+        </a>
+    </header>
+
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success" role="status">
+            @TempData["Success"]
+        </div>
+    }
+
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger" role="alert">
+            @TempData["Error"]
+        </div>
+    }
+
+    @if (Model.Pending.Count == 0)
+    {
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-envelope-open display-5 text-muted" aria-hidden="true"></i>
+                <p class="text-muted mt-3 mb-0">You have no pending invitations.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <ul class="list-unstyled d-grid gap-3" aria-label="Pending invitations">
+            @foreach (var invitation in Model.Pending)
+            {
+                var typeLabel = ResourceLabel(invitation.ResourceType);
+                <li class="card shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap justify-content-between gap-3">
+                            <div>
+                                <div class="text-uppercase small text-muted fw-semibold">
+                                    @typeLabel invitation
+                                </div>
+                                <h2 class="h5 mb-1">
+                                    @invitation.ResourceName
+                                    <partial name="_ResourcePrivacyBadge" model="invitation.IsPrivate" />
+                                </h2>
+                                <p class="mb-1">
+                                    <strong>@invitation.InviterName</strong> invited you to join
+                                    the @typeLabel.ToLowerInvariant()
+                                    &ldquo;@invitation.ResourceName&rdquo; as
+                                    <span class="badge text-bg-primary">@invitation.RoleName</span>.
+                                </p>
+                                <p class="small text-muted mb-0">
+                                    Workspace: @invitation.WorkspaceName &middot;
+                                    Sent @invitation.CreatedAt.ToLocalTime().ToString("g") &middot;
+                                    Expires @invitation.ExpiresAt.ToLocalTime().ToString("g")
+                                </p>
+                            </div>
+                            <div class="d-flex align-items-start gap-2">
+                                <form asp-controller="Invitation" asp-action="Accept" asp-route-id="@invitation.Id" method="post">
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-check2" aria-hidden="true"></i> Accept
+                                    </button>
+                                </form>
+                                <form asp-controller="Invitation" asp-action="Decline" asp-route-id="@invitation.Id" method="post">
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button type="submit" class="btn btn-outline-secondary">
+                                        Decline
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Model.History.Count > 0)
+    {
+        <h2 class="h5 mt-5">Invitation history</h2>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Resource</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Invited by</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Sent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var invitation in Model.History)
+                    {
+                        <tr>
+                            <td>
+                                <span class="d-block fw-semibold">
+                                    @invitation.ResourceName
+                                    <partial name="_ResourcePrivacyBadge" model="invitation.IsPrivate" />
+                                </span>
+                                <span class="small text-muted">@ResourceLabel(invitation.ResourceType) &middot; @invitation.WorkspaceName</span>
+                            </td>
+                            <td>@invitation.RoleName</td>
+                            <td>@invitation.InviterName</td>
+                            <td>
+                                <span class="badge text-bg-secondary">@StatusLabel(invitation.Status)</span>
+                            </td>
+                            <td>@invitation.CreatedAt.ToLocalTime().ToString("g")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

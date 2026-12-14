@@ -13,11 +13,11 @@
     var query = Context.Request.Query["workQuery"].ToString().Trim();
     query = query[..Math.Min(query.Length, 150)];
     var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    var workspaceMatches = new List<(string Name, string Context, string? Url)>();
-    var teamMatches = new List<(string Name, string Context, string? Url)>();
-    var projectMatches = new List<(string Name, string Context, string? Url)>();
-    var boardMatches = new List<(string Name, string Context, string? Url)>();
-    var taskMatches = new List<(string Name, string Context, string? Url)>();
+    var workspaceMatches = new List<(string Name, string Context, string? Url, bool IsPrivate)>();
+    var teamMatches = new List<(string Name, string Context, string? Url, bool IsPrivate)>();
+    var projectMatches = new List<(string Name, string Context, string? Url, bool IsPrivate)>();
+    var boardMatches = new List<(string Name, string Context, string? Url, bool IsPrivate)>();
+    var taskMatches = new List<(string Name, string Context, string? Url, bool IsPrivate)>();
     var moreTasks = new List<(string Project, int Count, string? Url)>();
     bool Matches(string? value) => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
 
@@ -31,14 +31,14 @@
                 Context.RequestAborted.ThrowIfCancellationRequested();
                 if (Matches(workspace.Name) || Matches(workspace.Description))
                 {
-                    workspaceMatches.Add((workspace.Name, "", Url.Action("Details", "Workspace", new { id = workspace.Id })));
+                    workspaceMatches.Add((workspace.Name, "", Url.Action("Details", "Workspace", new { id = workspace.Id }), false));
                 }
 
                 foreach (var team in await Teams.GetTeamsAsync(workspace.Id, userId))
                 {
                     if (Matches(team.Name) || Matches(team.Description))
                     {
-                        teamMatches.Add((team.Name, workspace.Name, Url.Action("Details", "Team", new { id = team.Id, workspaceId = workspace.Id })));
+                        teamMatches.Add((team.Name, workspace.Name, Url.Action("Details", "Team", new { id = team.Id, workspaceId = workspace.Id }), team.IsPrivate));
                     }
                 }
                 if (includeArchived)
@@ -47,7 +47,7 @@
                     {
                         if (Matches(team.Name) || Matches(team.Description))
                         {
-                            teamMatches.Add((team.Name, $"Archived · {workspace.Name}", Url.Action("Archived", "Team", new { workspaceId = workspace.Id })));
+                            teamMatches.Add((team.Name, $"Archived · {workspace.Name}", Url.Action("Archived", "Team", new { workspaceId = workspace.Id }), false));
                         }
                     }
                 }
@@ -60,14 +60,14 @@
             {
                 if (Matches(workspace.Name) || Matches(workspace.Description))
                 {
-                    workspaceMatches.Add((workspace.Name, "Archived", Url.Action("Archived", "Workspace")));
+                    workspaceMatches.Add((workspace.Name, "Archived", Url.Action("Archived", "Workspace"), false));
                 }
             }
             foreach (var project in await Projects.GetMyArchivedProjectsAsync(userId))
             {
                 if (Matches(project.Name) || Matches(project.Description))
                 {
-                    projectMatches.Add((project.Name, $"Archived · {project.WorkspaceName} · {project.TeamName}", Url.Action("ArchivedProjects", "Project", new { workspaceId = project.WorkspaceId })));
+                    projectMatches.Add((project.Name, $"Archived · {project.WorkspaceName} · {project.TeamName}", Url.Action("ArchivedProjects", "Project", new { workspaceId = project.WorkspaceId }), false));
                 }
             }
         }
@@ -79,14 +79,14 @@
             {
                 if (Matches(board.Name) || Matches(board.Description))
                 {
-                    boardMatches.Add((board.Name, $"{project.WorkspaceName} · {project.Name}", Url.Action("Details", "Board", new { id = board.Id, projectId = project.Id })));
+                    boardMatches.Add((board.Name, $"{project.WorkspaceName} · {project.Name}", Url.Action("Details", "Board", new { id = board.Id, projectId = project.Id }), false));
                 }
                 if (includeArchived)
                 {
                     var archivedTasks = await TaskArchives.GetArchivedTasksAsync(board.Id, null, userId);
                     foreach (var task in archivedTasks.Where(task => Matches(task.Title)))
                     {
-                        taskMatches.Add((task.Title, $"Archived · {project.Name} · {board.Name}", Url.Action("ArchivedTasks", "Board", new { boardId = board.Id })));
+                        taskMatches.Add((task.Title, $"Archived · {project.Name} · {board.Name}", Url.Action("ArchivedTasks", "Board", new { boardId = board.Id }), false));
                     }
                 }
             }
@@ -97,7 +97,7 @@
             }
             if (Matches(project.Name))
             {
-                projectMatches.Add((project.Name, $"{project.WorkspaceName} · {project.TeamName}", Url.Action("Details", "Project", new { id = project.Id })));
+                projectMatches.Add((project.Name, $"{project.WorkspaceName} · {project.TeamName}", Url.Action("Details", "Project", new { id = project.Id }), project.IsPrivate));
             }
             if (includeArchived)
             {
@@ -105,7 +105,7 @@
                 {
                     if (Matches(board.Name) || Matches(board.Description))
                     {
-                        boardMatches.Add((board.Name, $"Archived · {project.WorkspaceName} · {project.Name}", Url.Action("Archived", "Board", new { projectId = project.Id, teamId = project.TeamId })));
+                        boardMatches.Add((board.Name, $"Archived · {project.WorkspaceName} · {project.Name}", Url.Action("Archived", "Board", new { projectId = project.Id, teamId = project.TeamId }), false));
                     }
                 }
             }
@@ -122,7 +122,7 @@
             }
             foreach (var task in foundTasks.Rows)
             {
-                taskMatches.Add((task.Title, $"{project.Name} · {task.BoardName} · {task.ColumnName}", Url.Action("Details", "Task", new { id = task.Id })));
+                taskMatches.Add((task.Title, $"{project.Name} · {task.BoardName} · {task.ColumnName}", Url.Action("Details", "Task", new { id = task.Id }), false));
             }
             if (foundTasks.TotalCount > foundTasks.Rows.Count)
             {
@@ -188,7 +188,10 @@ else
                 @foreach (var item in group.Items)
                 {
                     <a class="app-search-result" href="@item.Url">
-                        <strong>@item.Name</strong>
+                        <strong class="d-inline-flex align-items-center gap-1">
+                            <span>@item.Name</span>
+                            <partial name="_ResourcePrivacyBadge" model="item.IsPrivate" />
+                        </strong>
                         @if (item.Context.Length > 0)
                         {
                             <small>@item.Context</small>

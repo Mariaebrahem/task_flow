@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Services.Activity;
+using TaskFlow.Services.Invitations;
 using TaskFlow.Services.Notifications.Models;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Teams;
@@ -159,6 +160,10 @@ public sealed class NotificationService : INotificationService
         return notifications.Where(notification =>
             notification.RelatedEntityType == null ||
             notification.RelatedEntityId == null ||
+            (notification.RelatedEntityType == InvitationEntityTypes.Invitation &&
+             _dbContext.WorkspaceInvitations.Any(invitation =>
+                 invitation.Id == notification.RelatedEntityId &&
+                 invitation.InvitedUserId == userId)) ||
             (notification.RelatedEntityType == ActivityEntityTypes.Workspace &&
              _dbContext.WorkspaceMembers.Any(member =>
                  member.WorkspaceId == notification.RelatedEntityId &&

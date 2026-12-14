@@ -12,4 +12,5 @@ public sealed record MyProjectItem(
     string TeamName,
     Guid WorkspaceId,
     string WorkspaceName,
+    bool IsPrivate,
     ProjectRole? CurrentUserRole);

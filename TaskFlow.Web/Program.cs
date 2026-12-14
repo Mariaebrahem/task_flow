@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data.Context;
 using TaskFlow.Data.Entities;
+using TaskFlow.Data.Seed;
 using TaskFlow.Services.Activity;
 using TaskFlow.Services.Boards;
 using TaskFlow.Services.Projects;
@@ -19,6 +20,7 @@ using TaskFlow.Services.Tasks.TimeTracking;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
 using TaskFlow.Services.Dashboard;
+using TaskFlow.Services.Invitations;
 using TaskFlow.Services.Notifications;
 using TaskFlow.Services.Notes;
 using TaskFlow.Web.Hubs;
@@ -58,6 +60,8 @@ namespace TaskFlow.Web
             builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddScoped<ITeamService, TeamService>();
             builder.Services.AddScoped<IProjectService, ProjectService>();
+            builder.Services.AddScoped<IInvitationService, InvitationService>();
+            builder.Services.AddScoped<TaskFlowDemoDataSeeder>();
             builder.Services.AddScoped<IBoardService, BoardService>();
             builder.Services.AddScoped<ITaskService, TaskService>();
             builder.Services.AddScoped<ITaskAssignmentService, TaskAssignmentService>();
@@ -118,6 +122,21 @@ namespace TaskFlow.Web
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
                 await dbContext.Database.MigrateAsync();
+
+                // Demo data is a development convenience only. It is opt-in via
+                // configuration and never runs in Production or Testing.
+                var demoDataOptions = app.Configuration
+                    .GetSection(DemoDataOptions.SectionName)
+                    .Get<DemoDataOptions>() ?? new DemoDataOptions();
+
+                if (app.Environment.IsDevelopment()
+                    && !app.Environment.IsEnvironment("Testing")
+                    && demoDataOptions.IsEnabled)
+                {
+                    var demoSeeder = scope.ServiceProvider
+                        .GetRequiredService<TaskFlowDemoDataSeeder>();
+                    await demoSeeder.SeedAsync(demoDataOptions);
+                }
             }
 
             // Configure HTTP request pipeline

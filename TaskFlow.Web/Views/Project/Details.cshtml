@@ -13,7 +13,10 @@
     <partial name="_GlassOrnaments" />
         <div>
             <p class="section-type"><i class="bi bi-folder2-open" aria-hidden="true"></i> Project</p>
-            <h1 class="h2 mb-1">@Model.Name</h1>
+            <h1 class="h2 mb-1 d-flex align-items-center flex-wrap gap-1">
+                <span>@Model.Name</span>
+                <partial name="_ResourcePrivacyBadge" model="Model.IsPrivate" />
+            </h1>
 
             @if (!string.IsNullOrWhiteSpace(Model.Description))
             {
@@ -131,7 +134,7 @@
             <div class="border rounded p-3 mb-4">
                 <h3 class="h6 mb-3">
                     <i class="bi bi-person-plus me-1"></i>
-                    Add Project Member
+                    Invite to Project
                 </h3>
 
                 <form asp-controller="Project"
@@ -178,17 +181,20 @@
 
                         <div class="col-md-2">
                             <button type="submit" class="btn btn-primary w-100">
-                                <i class="bi bi-plus-lg me-1"></i>
-                                Add
+                                <i class="bi bi-envelope-plus me-1"></i>
+                                Send
                             </button>
                         </div>
                     </div>
 
                     <small class="text-muted d-block mt-2">
-                        The user must already have a TaskFlow account.
-                        Adding an inactive member again will reactivate their membership.
+                        The user must already be an active workspace member and
+                        have a TaskFlow account. Access starts only after the
+                        invitation is accepted.
                     </small>
                 </form>
+
+                <partial name="_PendingInvitations" model="Model.PendingInvitations" />
             </div>
         }
 

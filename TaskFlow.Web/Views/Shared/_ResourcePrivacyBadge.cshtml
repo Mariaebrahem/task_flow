@@ -1,0 +1,17 @@
+@model bool
+@*
+    Visual indicator for a private Team or Project. This is deliberately
+    presentation-only: the service layer decides whether the resource is
+    visible before the name is ever rendered, and this badge only appears
+    for resources the current user is already allowed to see.
+*@
+@if (Model)
+{
+    <span class="resource-privacy"
+          title="Private resource. Only invited members and workspace owners or admins can access it."
+          aria-label="Private resource. Access is restricted to invited members and workspace owners or admins."
+          data-bs-toggle="tooltip">
+        <i class="bi bi-lock-fill" aria-hidden="true"></i>
+        <span class="resource-privacy-badge">Private</span>
+    </span>
+}

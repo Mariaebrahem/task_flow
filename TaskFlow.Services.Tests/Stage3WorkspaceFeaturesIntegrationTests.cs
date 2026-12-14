@@ -30,8 +30,8 @@ public sealed class Stage3WorkspaceFeaturesIntegrationTests
             foreach (var status in Enum.GetValues<InvitationStatus>())
                 context.WorkspaceInvitations.Add(new WorkspaceInvitation { WorkspaceId = graph.WorkspaceId, InvitedEmail = $"{status}@example.test", InvitedRole = WorkspaceRole.Member, TokenHash = Guid.NewGuid().ToString("N"), ExpiresAt = DateTime.UtcNow.AddDays(1), Status = status, InvitedByUserId = graph.UserId });
             await context.SaveChangesAsync();
-            Assert.Equal(4, await context.ProjectMilestones.CountAsync());
-            Assert.Equal(4, await context.WorkspaceInvitations.CountAsync());
+            Assert.Equal(Enum.GetValues<MilestoneStatus>().Length, await context.ProjectMilestones.CountAsync());
+            Assert.Equal(Enum.GetValues<InvitationStatus>().Length, await context.WorkspaceInvitations.CountAsync());
         }
         catch (Exception exception) { originalException = exception; throw; }
         finally { await Stage3TestData.CleanupAsync(transaction, originalException); }

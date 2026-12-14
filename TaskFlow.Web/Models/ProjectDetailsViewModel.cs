@@ -22,6 +22,8 @@ public sealed class ProjectDetailsViewModel
 
     public ProjectStatus Status { get; init; }
 
+    public bool IsPrivate { get; init; }
+
     public ProjectRole? CurrentUserRole { get; init; }
 
 
@@ -38,4 +40,9 @@ public sealed class ProjectDetailsViewModel
 
     public IReadOnlyList<ProjectMemberItem> Members { get; init; }
         = Array.Empty<ProjectMemberItem>();
+
+    // Pending and expired invitations, shown only to managers.
+    public IReadOnlyList<TaskFlow.Services.Invitations.Models.ResourceInvitationItem>
+        PendingInvitations { get; init; }
+        = Array.Empty<TaskFlow.Services.Invitations.Models.ResourceInvitationItem>();
 }

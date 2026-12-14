@@ -27,4 +27,9 @@ public sealed class WorkspaceDetailsViewModel
 
     public IReadOnlyList<WorkspaceMemberItem> Members { get; init; }
         = Array.Empty<WorkspaceMemberItem>();
+
+    // Pending and expired invitations, shown only to managers.
+    public IReadOnlyList<TaskFlow.Services.Invitations.Models.ResourceInvitationItem>
+        PendingInvitations { get; init; }
+        = Array.Empty<TaskFlow.Services.Invitations.Models.ResourceInvitationItem>();
 }

@@ -16,6 +16,8 @@ public sealed class TeamDetailsViewModel
 
     public string? Description { get; init; }
 
+    public bool IsPrivate { get; init; }
+
     public TeamRole? CurrentUserRole { get; init; }
 
     // Decided by TeamManagementRules in the service.
@@ -33,6 +35,11 @@ public sealed class TeamDetailsViewModel
     // Everyone on the team, including inactive members.
     public IReadOnlyList<TeamMemberItem> Members { get; init; }
         = Array.Empty<TeamMemberItem>();
+
+    // Pending and expired invitations, shown only to managers.
+    public IReadOnlyList<TaskFlow.Services.Invitations.Models.ResourceInvitationItem>
+        PendingInvitations { get; init; }
+        = Array.Empty<TaskFlow.Services.Invitations.Models.ResourceInvitationItem>();
 
     // Projects in this team the current user can open.
     public IReadOnlyList<ProjectListItem> Projects { get; init; }

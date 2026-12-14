@@ -1850,7 +1850,13 @@ namespace TaskFlow.Data.Migrations
                     b.Property<DateTime?>("AcceptedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeclinedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("ExpiresAt")
@@ -1864,7 +1870,22 @@ namespace TaskFlow.Data.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("nvarchar(320)");
 
+                    b.Property<int?>("InvitedProjectRole")
+                        .HasColumnType("int");
+
                     b.Property<int>("InvitedRole")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("InvitedTeamRole")
+                        .HasColumnType("int");
+
+                    b.Property<string>("InvitedUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ResourceType")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("RevokedAt")
@@ -1878,6 +1899,9 @@ namespace TaskFlow.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1887,10 +1911,14 @@ namespace TaskFlow.Data.Migrations
 
                     b.HasIndex("InvitedByUserId");
 
+                    b.HasIndex("InvitedUserId");
+
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
                     b.HasIndex("WorkspaceId", "InvitedEmail", "Status");
+
+                    b.HasIndex("ResourceType", "ResourceId", "InvitedUserId", "Status");
 
                     b.ToTable("WorkspaceInvitations", (string)null);
                 });
@@ -2596,6 +2624,11 @@ namespace TaskFlow.Data.Migrations
                         .HasForeignKey("InvitedByUserId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("TaskFlow.Data.Entities.ApplicationUser", "InvitedUser")
+                        .WithMany()
+                        .HasForeignKey("InvitedUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TaskFlow.Data.Entities.Workspace", "Workspace")
                         .WithMany()
                         .HasForeignKey("WorkspaceId")
@@ -2603,6 +2636,8 @@ namespace TaskFlow.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("InvitedByUser");
+
+                    b.Navigation("InvitedUser");
 
                     b.Navigation("Workspace");
                 });

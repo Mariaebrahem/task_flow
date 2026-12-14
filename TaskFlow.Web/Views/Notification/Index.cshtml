@@ -1,4 +1,5 @@
 ﻿@model TaskFlow.Web.Models.NotificationListViewModel
+@using TaskFlow.Data.Enums
 @{
     ViewData["Title"] = "Notifications";
 }
@@ -62,6 +63,25 @@
                     @if (!string.IsNullOrWhiteSpace(item.ActionUrl) || !item.IsRead)
                     {
                         <div class="inbox-actions">
+                            @if (item.RelatedEntityId is not null &&
+                                 item.Type is NotificationType.WorkspaceInvitation
+                                     or NotificationType.TeamInvitation
+                                     or NotificationType.ProjectInvitation)
+                            {
+                                <form asp-controller="Invitation" asp-action="Accept"
+                                      asp-route-id="@item.RelatedEntityId" method="post">
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        Accept
+                                    </button>
+                                </form>
+                                <form asp-controller="Invitation" asp-action="Decline"
+                                      asp-route-id="@item.RelatedEntityId" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        Decline
+                                    </button>
+                                </form>
+                            }
+
                             @if (!string.IsNullOrWhiteSpace(item.ActionUrl))
                             {
                                 <a asp-controller="Notification" asp-action="Open" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary" aria-label="Open: @item.Title">

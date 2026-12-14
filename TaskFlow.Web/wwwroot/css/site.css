@@ -767,3 +767,10 @@ body > .modal-backdrop { z-index: 1050 !important; }
   font-size: 0.8rem;
   color: #6c757d;
 }
+
+/* Private Team/Project indicators. Presentation only; authorization is
+   always enforced by the service layer before a resource name is rendered. */
+.resource-privacy { display: inline-flex; align-items: center; gap: .3rem; margin-inline-start: .35rem; color: #6d4a1f; vertical-align: middle; }
+.resource-privacy i { font-size: .8em; }
+.resource-privacy-badge { display: inline-flex; align-items: center; padding: .12rem .45rem; border: 1px solid #d8c19d; border-radius: 999px; background: #fbf0dd; color: #6d4a1f; font-size: .68rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; line-height: 1.35; white-space: nowrap; }
+.resource-privacy:focus-visible { outline: 2px solid var(--focus-edge); outline-offset: 2px; border-radius: .35rem; }

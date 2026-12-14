@@ -1,6 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TaskFlow.Data.Enums;
+using TaskFlow.Services.Invitations;
+using TaskFlow.Services.Invitations.Models;
 using TaskFlow.Services.Projects;
 using TaskFlow.Services.Teams;
 using TaskFlow.Services.Workspaces;
@@ -14,15 +17,18 @@ public sealed class TeamController : Controller
     private readonly ITeamService _teamService;
     private readonly IWorkspaceService _workspaceService;
     private readonly IProjectService _projectService;
+    private readonly IInvitationService _invitationService;
 
     public TeamController(
         ITeamService teamService,
         IWorkspaceService workspaceService,
-        IProjectService projectService)
+        IProjectService projectService,
+        IInvitationService invitationService)
     {
         _teamService = teamService;
         _workspaceService = workspaceService;
         _projectService = projectService;
+        _invitationService = invitationService;
     }
 
     [HttpGet]
@@ -130,6 +136,13 @@ public sealed class TeamController : Controller
             team.WorkspaceId,
             userId);
 
+        var invitations = access?.CanManageMembers == true
+            ? await _invitationService.GetResourceInvitationsAsync(
+                InvitationResourceType.Team,
+                id,
+                userId)
+            : Array.Empty<ResourceInvitationItem>();
+
         return View(new TeamDetailsViewModel
         {
             Id = team.Id,
@@ -137,13 +150,15 @@ public sealed class TeamController : Controller
             WorkspaceName = team.WorkspaceName,
             Name = team.Name,
             Description = team.Description,
+            IsPrivate = team.IsPrivate,
             CurrentUserRole = team.CurrentUserRole,
             CanEdit = access?.CanEdit ?? false,
             CanArchive = access?.CanArchive ?? false,
             CanManageMembers = access?.CanManageMembers ?? false,
             AssignableRoles = access?.AssignableRoles ?? Array.Empty<TaskFlow.Data.Enums.TeamRole>(),
             Members = members,
-            Projects = projects
+            Projects = projects,
+            PendingInvitations = invitations
         });
     }
 
@@ -163,7 +178,7 @@ public sealed class TeamController : Controller
             return RedirectToAction(nameof(Details), new { id = model.TeamId });
         }
 
-        var result = await _teamService.AddTeamMemberAsync(
+        var result = await _invitationService.InviteToTeamAsync(
             model.TeamId,
             userId,
             model.Email,
@@ -171,11 +186,13 @@ public sealed class TeamController : Controller
 
         if (!result.Succeeded)
         {
-            TempData["Error"] = result.Error ?? "Unable to add the team member.";
+            TempData["Error"] = result.Error ?? "Unable to send the team invitation.";
         }
         else
         {
-            TempData["Success"] = "Team member added successfully.";
+            TempData["Success"] = result.AlreadyPending
+                ? "An invitation was already pending. Its role was updated."
+                : "Team invitation sent. Access starts when it is accepted.";
         }
 
         return RedirectToAction(nameof(Details), new { id = model.TeamId });

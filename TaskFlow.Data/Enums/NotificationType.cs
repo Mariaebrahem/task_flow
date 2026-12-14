@@ -46,5 +46,12 @@ public enum NotificationType
     CommentReply = 30,
 
     // Assignment lifecycle
-    TaskUnassigned = 31
+    TaskUnassigned = 31,
+
+    // Unified invitation workflow. Appended so existing stored values stay
+    // stable.
+    TeamInvitation = 32,
+    ProjectInvitation = 33,
+    InvitationAccepted = 34,
+    InvitationDeclined = 35
 }
