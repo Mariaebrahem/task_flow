@@ -8,7 +8,13 @@ using TaskFlow.Services.Workspaces;
 namespace TaskFlow.Web.ViewComponents;
 
 // Url is null for the current page and for crumbs the user cannot open.
-public sealed record BreadcrumbItem(string Text, string? Url, bool IsCurrent = false);
+// Kind names the resource ("Workspace", "Team", "Project", "Board") so the
+// trail can explain what each crumb is on hover.
+public sealed record BreadcrumbItem(
+    string Text,
+    string? Url,
+    bool IsCurrent = false,
+    string? Kind = null);
 
 /// <summary>
 /// One breadcrumb trail for every page:
@@ -104,23 +110,27 @@ public class BreadcrumbsViewComponent : ViewComponent
                         project.WorkspaceName,
                         canOpenWorkspace
                             ? Url.Action("Details", "Workspace", new { id = project.WorkspaceId })
-                            : null));
+                            : null,
+                        Kind: "Workspace"));
 
                     crumbs.Add(new(
                         project.TeamName,
                         canOpenTeam
                             ? Url.Action("Details", "Team", new { id = project.TeamId, workspaceId = project.WorkspaceId })
-                            : null));
+                            : null,
+                        Kind: "Team"));
 
                     crumbs.Add(new(
                         project.Name,
-                        Url.Action("Details", "Project", new { id = project.Id })));
+                        Url.Action("Details", "Project", new { id = project.Id }),
+                        Kind: "Project"));
 
                     if (boardId.HasValue && !string.IsNullOrWhiteSpace(boardName))
                     {
                         crumbs.Add(new(
                             boardName,
-                            Url.Action("Details", "Board", new { id = boardId.Value, projectId = project.Id })));
+                            Url.Action("Details", "Board", new { id = boardId.Value, projectId = project.Id }),
+                            Kind: "Board"));
                     }
                 }
             }
@@ -135,11 +145,13 @@ public class BreadcrumbsViewComponent : ViewComponent
                 {
                     crumbs.Add(new(
                         team.WorkspaceName,
-                        Url.Action("Details", "Workspace", new { id = team.WorkspaceId })));
+                        Url.Action("Details", "Workspace", new { id = team.WorkspaceId }),
+                        Kind: "Workspace"));
 
                     crumbs.Add(new(
                         team.Name,
-                        Url.Action("Details", "Team", new { id = team.Id, workspaceId = team.WorkspaceId })));
+                        Url.Action("Details", "Team", new { id = team.Id, workspaceId = team.WorkspaceId }),
+                        Kind: "Team"));
                 }
             }
             else if (workspaceId.HasValue)
@@ -152,7 +164,8 @@ public class BreadcrumbsViewComponent : ViewComponent
                 {
                     crumbs.Add(new(
                         workspace.Name,
-                        Url.Action("Details", "Workspace", new { id = workspace.Id })));
+                        Url.Action("Details", "Workspace", new { id = workspace.Id }),
+                        Kind: "Workspace"));
                 }
             }
         }

@@ -13,6 +13,7 @@ using TaskFlow.Services.Tasks.Checklists;
 using TaskFlow.Services.Tasks.Labels;
 using TaskFlow.Services.Tasks.TimeTracking;
 using TaskFlow.Services.Tasks.Assignments.Models;
+using TaskFlow.Services.Projects;
 
 namespace TaskFlow.Web.Controllers;
 
@@ -21,6 +22,7 @@ public class TaskController : Controller
 {
     private readonly ITaskService _taskService;
     private readonly IBoardService _boardService;
+    private readonly IProjectService _projectService;
     private readonly ITaskAssignmentService _taskAssignmentService;
     private readonly ITaskCommentService _taskCommentService;
     private readonly IChecklistService _checklistService;
@@ -31,6 +33,7 @@ public class TaskController : Controller
     public TaskController(
         ITaskService taskService,
         IBoardService boardService,
+        IProjectService projectService,
         ITaskAssignmentService taskAssignmentService,
         ITaskCommentService taskCommentService,
         IChecklistService checklistService,
@@ -40,6 +43,7 @@ public class TaskController : Controller
     {
         _taskService = taskService;
         _boardService = boardService;
+        _projectService = projectService;
         _taskAssignmentService = taskAssignmentService;
         _taskCommentService = taskCommentService;
         _checklistService = checklistService;
@@ -112,24 +116,146 @@ public class TaskController : Controller
             : View(task);
     }
 
-    // GET: /Task/Create?boardColumnId=...
+    // GET: /Task/Create?boardColumnId=... or /Task/Create?projectId=...
+    // A project is enough: the default board and its first writable column are
+    // chosen automatically, and the form lets the user switch columns.
     [HttpGet]
-    public async Task<IActionResult> Create(Guid boardColumnId)
+    public async Task<IActionResult> Create(Guid? boardColumnId, Guid? projectId)
     {
         var userId = GetCurrentUserId();
 
         if (string.IsNullOrEmpty(userId))
             return Challenge();
 
-        if (!await _taskService.CanCreateTasksAsync(boardColumnId, userId))
+        var columnId = boardColumnId.GetValueOrDefault();
+
+        if (columnId == Guid.Empty && projectId.HasValue)
+        {
+            columnId = await ResolveDefaultColumnAsync(projectId.Value, userId)
+                ?? Guid.Empty;
+
+            if (columnId == Guid.Empty)
+            {
+                // Nothing writable in this project; fall back to the guided
+                // picker so the user can see the available boards.
+                var project = await _projectService.GetProjectAsync(
+                    projectId.Value,
+                    null,
+                    userId);
+
+                return RedirectToAction("Index", "Dashboard", new
+                {
+                    setup = "task",
+                    workspaceId = project?.WorkspaceId,
+                    projectId
+                });
+            }
+        }
+
+        if (columnId == Guid.Empty)
+            return RedirectToAction("Index", "Dashboard", new { setup = "task" });
+
+        if (!await _taskService.CanCreateTasksAsync(columnId, userId))
             return Forbid();
 
         var model = new CreateTaskViewModel
         {
-            BoardColumnId = boardColumnId
+            BoardColumnId = columnId,
+            ColumnGroups = await GetColumnGroupsForColumnAsync(columnId, userId)
         };
 
         return View(model);
+    }
+
+    // Finds the first column the user can write to, preferring the project's
+    // default board.
+    private async Task<Guid?> ResolveDefaultColumnAsync(Guid projectId, string userId)
+    {
+        var project = await _projectService.GetProjectAsync(projectId, null, userId);
+
+        if (project is null)
+            return null;
+
+        var boards = await _boardService.GetBoardsAsync(
+            projectId,
+            project.TeamId,
+            userId);
+
+        foreach (var board in boards
+            .OrderByDescending(item => item.IsDefault)
+            .ThenBy(item => item.Name))
+        {
+            var details = await _boardService.GetBoardAsync(
+                board.Id,
+                projectId,
+                userId);
+
+            if (details is null)
+                continue;
+
+            foreach (var column in details.Columns.OrderBy(item => item.Position))
+            {
+                if (await _taskService.CanCreateTasksAsync(column.Id, userId))
+                    return column.Id;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<IReadOnlyList<TaskColumnGroup>> GetColumnGroupsForColumnAsync(
+        Guid columnId,
+        string userId)
+    {
+        var context = await _taskService.GetColumnContextAsync(columnId, userId);
+
+        if (context is null)
+            return Array.Empty<TaskColumnGroup>();
+
+        return await GetColumnGroupsAsync(context.ProjectId, userId);
+    }
+
+    private async Task<IReadOnlyList<TaskColumnGroup>> GetColumnGroupsAsync(
+        Guid projectId,
+        string userId)
+    {
+        var project = await _projectService.GetProjectAsync(projectId, null, userId);
+
+        if (project is null)
+            return Array.Empty<TaskColumnGroup>();
+
+        var boards = await _boardService.GetBoardsAsync(
+            projectId,
+            project.TeamId,
+            userId);
+
+        var groups = new List<TaskColumnGroup>();
+
+        foreach (var board in boards
+            .OrderByDescending(item => item.IsDefault)
+            .ThenBy(item => item.Name))
+        {
+            var details = await _boardService.GetBoardAsync(
+                board.Id,
+                projectId,
+                userId);
+
+            if (details is null)
+                continue;
+
+            var columns = new List<TaskColumnOption>();
+
+            foreach (var column in details.Columns.OrderBy(item => item.Position))
+            {
+                if (await _taskService.CanCreateTasksAsync(column.Id, userId))
+                    columns.Add(new TaskColumnOption(column.Id, column.Name));
+            }
+
+            if (columns.Count > 0)
+                groups.Add(new TaskColumnGroup(board.Name, columns));
+        }
+
+        return groups;
     }
 
     // POST: /Task/Create
@@ -137,13 +263,19 @@ public class TaskController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreateTaskViewModel model)
     {
-        if (!ModelState.IsValid)
-            return View(model);
-
         var userId = GetCurrentUserId();
 
         if (string.IsNullOrEmpty(userId))
             return Challenge();
+
+        if (!ModelState.IsValid)
+        {
+            model.ColumnGroups = await GetColumnGroupsForColumnAsync(
+                model.BoardColumnId,
+                userId);
+
+            return View(model);
+        }
 
         var result = await _taskService.CreateTaskAsync(
             model.BoardColumnId,
@@ -162,6 +294,10 @@ public class TaskController : Controller
                 string.Empty,
                 result.ErrorMessage ?? "Unable to create the task."
             );
+
+            model.ColumnGroups = await GetColumnGroupsForColumnAsync(
+                model.BoardColumnId,
+                userId);
 
             return View(model);
         }

@@ -8,8 +8,8 @@
       "applicationUrl": "http://localhost:5226",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "DemoData__SeedDemoData": "true",
-        "DemoData__ResetDemoData": "true"
+        "DemoData__SeedDemoData": "false,
+        "DemoData__ResetDemoData": "false"
       }
     },
     "https": {
@@ -19,8 +19,8 @@
       "applicationUrl": "https://localhost:7291;http://localhost:5226",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "DemoData__SeedDemoData": "true",
-        "DemoData__ResetDemoData": "true"
+        "DemoData__SeedDemoData": "false",
+        "DemoData__ResetDemoData": "false"
       }
     }
   }

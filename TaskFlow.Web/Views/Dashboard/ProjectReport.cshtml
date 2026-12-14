@@ -65,6 +65,7 @@
                 <div class="card-body">
                     <div class="text-muted small text-uppercase">Total tasks</div>
                     <div class="h3 mb-0">@Model.TotalTasks</div>
+                    <div class="small text-muted mt-1">Not archived</div>
                 </div>
             </div>
         </div>
@@ -74,6 +75,7 @@
                 <div class="card-body">
                     <div class="text-muted small text-uppercase">Completed</div>
                     <div class="h3 mb-0 text-success">@Model.CompletedTasks</div>
+                    <div class="small text-muted mt-1">In completed columns</div>
                 </div>
             </div>
         </div>
@@ -83,6 +85,7 @@
                 <div class="card-body">
                     <div class="text-muted small text-uppercase">Open</div>
                     <div class="h3 mb-0">@Model.OpenTasks</div>
+                    <div class="small text-muted mt-1">Not in a completed column</div>
                 </div>
             </div>
         </div>
@@ -94,6 +97,7 @@
                     <div class="h3 mb-0 @(Model.OverdueTasks > 0 ? "text-danger" : "")">
                         @Model.OverdueTasks
                     </div>
+                    <div class="small text-muted mt-1">Past due date, not completed</div>
                 </div>
             </div>
         </div>
@@ -103,6 +107,7 @@
                 <div class="card-body">
                     <div class="text-muted small text-uppercase">Completion</div>
                     <div class="h3 mb-0">@Model.CompletionPercent%</div>
+                    <div class="small text-muted mt-1">Completed ÷ total</div>
                 </div>
             </div>
         </div>

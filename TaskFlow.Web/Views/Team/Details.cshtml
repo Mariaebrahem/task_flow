@@ -215,6 +215,8 @@
                             <tbody>
                                 @foreach (var member in Model.Members)
                                 {
+                                    var showEmail = !string.IsNullOrWhiteSpace(member.Email) &&
+                                        !string.Equals(member.Email, member.DisplayName, StringComparison.OrdinalIgnoreCase);
                                     <tr>
                                         <td>
                                             <div class="fw-semibold">
@@ -224,7 +226,10 @@
                                                     <span class="badge text-bg-light border ms-1">You</span>
                                                 }
                                             </div>
-                                            <small class="text-muted">@member.Email</small>
+                                            @if (showEmail)
+                                            {
+                                                <small class="text-muted">@member.Email</small>
+                                            }
                                         </td>
                                         <td>@member.Role</td>
                                         <td>

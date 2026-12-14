@@ -573,8 +573,10 @@
         }
 
         const addTrigger = event.target.closest('.quick-add-trigger');
-        if (addTrigger) {
+        if (addTrigger && addTrigger.tagName === 'BUTTON') {
             const form = addTrigger.nextElementSibling;
+            if (!form?.classList.contains('quick-add-form')) return;
+            event.preventDefault();
             addTrigger.hidden = true;
             form.hidden = false;
             form.querySelector('textarea')?.focus();
@@ -583,6 +585,7 @@
 
         if (event.target.closest('.quick-add-cancel')) {
             const form = event.target.closest('.quick-add-form');
+            if (!form) return;
             form.reset();
             form.hidden = true;
             form.previousElementSibling.hidden = false;
@@ -642,7 +645,7 @@
                     case 'add': {
                         const addTrigger = lane.querySelector('.quick-add-trigger');
                         if (addTrigger) addTrigger.click();
-                        else showToast('You do not have permission to add cards to this list.');
+                        else showToast('You do not have permission to add tasks to this list.');
                         break;
                     }
                     case 'move':

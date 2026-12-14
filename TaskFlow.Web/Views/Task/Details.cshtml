@@ -247,13 +247,15 @@
                                     <p>Select the members assigned to this task:</p>
                                     @foreach (var member in assignments.Members)
                                     {
+                                        var showEmail = !string.IsNullOrWhiteSpace(member.Email) &&
+                                            !string.Equals(member.Email, member.DisplayName, StringComparison.OrdinalIgnoreCase);
                                         <div class="form-check mb-2">
                                             <input class="form-check-input" type="checkbox" name="SelectedUserIds" value="@member.UserId" id="member_@member.UserId" checked="@member.IsAssigned" />
-                                            <label class="form-check-label" for="member_@member.UserId">
-                                                @member.DisplayName
-                                                @if (!string.IsNullOrEmpty(member.Email))
+                                            <label class="form-check-label d-flex flex-column" for="member_@member.UserId">
+                                                <span class="fw-semibold">@member.DisplayName</span>
+                                                @if (showEmail)
                                                 {
-                                                    <small class="text-muted">(@member.Email)</small>
+                                                    <small class="text-muted">@member.Email</small>
                                                 }
                                             </label>
                                         </div>

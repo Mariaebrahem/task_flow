@@ -139,6 +139,8 @@
 .app-page-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin: 0 0 2rem; }
 .app-page-heading h1 { font-size: clamp(2.05rem, 3.7vw, 3.4rem); letter-spacing: -.045em; margin: 0 0 .45rem; }
 .app-page-heading p { color: var(--app-muted); margin: 0; }
+.app-project-tag { display: inline-flex; align-items: center; gap: .4rem; margin: 0 0 .55rem; padding: .22rem .65rem; border: 1px solid var(--app-line); border-radius: 999px; background: #ffffff8c; color: var(--app-muted); font-size: .82rem; font-weight: 600; text-decoration: none; }
+.app-project-tag:hover, .app-project-tag:focus-visible { border-color: #bc7164; background: #fee5db; color: var(--app-ink); }
 .app-dialog .modal-content, .app-panel, .setup-picker, .app-project-table { border: 1px solid var(--app-line); border-radius: 1.15rem; background: var(--app-card); color: var(--app-ink); }
 .app-dialog .modal-header { padding: 1.25rem 1.35rem .6rem; border-bottom: 0; }
 .app-dialog .modal-title { font-size: 1.25rem; }

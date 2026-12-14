@@ -280,24 +280,43 @@ public sealed class ProjectService : IProjectService
         if (!canView)
             return Array.Empty<ProjectMemberItem>();
 
-        return await _dbContext.ProjectMembers
+        var memberRows = await _dbContext.ProjectMembers
             .AsNoTracking()
             .Where(member => member.ProjectId == projectId)
             .OrderByDescending(member => member.IsActive)
             .ThenBy(member => member.User.UserName)
+            .Select(member => new
+            {
+                member.Id,
+                member.UserId,
+                member.User.FirstName,
+                member.User.LastName,
+                member.User.UserName,
+                member.User.Email,
+                member.Role,
+                member.IsActive,
+                member.JoinedAt
+            })
+            .ToListAsync();
+
+        return memberRows
             .Select(member => new ProjectMemberItem
             {
                 Id = member.Id,
                 UserId = member.UserId,
-                DisplayName = member.User.UserName
-                    ?? member.User.Email
-                    ?? member.UserId,
-                Email = member.User.Email ?? string.Empty,
+                DisplayName = NotificationRecipients.FormatDisplayName(
+                    member.UserId,
+                    member.FirstName,
+                    member.LastName,
+                    member.UserName,
+                    member.Email),
+                Email = member.Email ?? string.Empty,
                 Role = member.Role,
                 IsActive = member.IsActive,
+                IsCurrentUser = member.UserId == userId,
                 JoinedAt = member.JoinedAt
             })
-            .ToListAsync();
+            .ToList();
     }
 
     // Adds a new member or reactivates an existing membership.

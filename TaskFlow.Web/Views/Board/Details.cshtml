@@ -39,6 +39,15 @@
     <header class="app-page-heading">
 
         <div>
+            <a class="app-project-tag"
+               asp-controller="Project"
+               asp-action="Details"
+               asp-route-id="@Model.ProjectId"
+               title="Open project @Model.ProjectName">
+                <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                <span>@Model.ProjectName</span>
+            </a>
+
             <div class="d-flex align-items-center gap-2">
                 <h1 class="mb-0">@Model.Name</h1>
 
@@ -48,7 +57,6 @@
                 }
             </div>
 
-            <p class="mt-2"><a asp-controller="Project" asp-action="Details" asp-route-id="@Model.ProjectId">@Model.ProjectName</a></p>
             @if (!string.IsNullOrWhiteSpace(Model.Description))
             {
                 <p class="mt-1">@Model.Description</p>
@@ -438,18 +446,12 @@
                             @if (Model.CanAddTask(column.Id))
                             {
                                 <div class="quick-add-card">
-                                    <button type="button" class="quick-add-trigger"><i class="bi bi-plus-lg"></i> Add a card</button>
-                                    <form asp-controller="Task" asp-action="Create" method="post" class="quick-add-form" hidden>
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="BoardColumnId" value="@column.Id" />
-                                        <label class="visually-hidden" for="quick-add-@column.Id">Card title</label>
-                                        <textarea class="form-control" id="quick-add-@column.Id" name="Title" rows="2" maxlength="200" required placeholder="Enter a title for this card..."></textarea>
-                                        <input type="hidden" name="Priority" value="Medium" />
-                                        <div class="d-flex gap-2 mt-2">
-                                            <button type="submit" class="btn btn-primary btn-sm">Add card</button>
-                                            <button type="button" class="btn btn-light btn-sm quick-add-cancel" aria-label="Cancel">×</button>
-                                        </div>
-                                    </form>
+                                    <a class="quick-add-trigger"
+                                       asp-controller="Task"
+                                       asp-action="Create"
+                                       asp-route-boardColumnId="@column.Id">
+                                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Add task
+                                    </a>
                                 </div>
                             }
 
@@ -639,7 +641,7 @@
             <input type="hidden" name="columnId" id="archive-column-id" value="" />
         </form>
         <div class="list-actions-items">
-            <button type="button" data-list-action="add"><i class="bi bi-plus-lg"></i> Add card</button>
+            <button type="button" data-list-action="add"><i class="bi bi-plus-lg"></i> Add task</button>
             <button type="button" data-list-action="copy"><i class="bi bi-copy"></i> Copy list</button>
             <button type="button" data-list-action="move"><i class="bi bi-arrow-left-right"></i> Move list</button>
             <button type="button" data-list-action="move-cards"><i class="bi bi-box-arrow-right"></i> Move all cards in this list</button>

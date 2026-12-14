@@ -17,5 +17,7 @@ public class ProjectMemberItem
 
     public bool IsActive { get; set; }
 
+    public bool IsCurrentUser { get; set; }
+
     public DateTime JoinedAt { get; set; }
 }

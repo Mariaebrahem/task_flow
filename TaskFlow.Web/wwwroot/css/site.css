@@ -250,6 +250,35 @@ h1,h2,h3,.h2,.h3 { letter-spacing: -.04em; }
     font-weight: 750;
 }
 .page-trail-ancestor { border-color: transparent; color: var(--trail-muted); }
+.page-trail-link[data-tooltip], .page-trail-ancestor[data-tooltip] { position: relative; }
+.page-trail-link[data-tooltip]::after, .page-trail-ancestor[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    inset-inline-start: 0;
+    top: calc(100% + .45rem);
+    z-index: 40;
+    max-width: 16rem;
+    padding: .38rem .6rem;
+    border-radius: .5rem;
+    background: #101b30;
+    box-shadow: 0 .5rem 1rem #0a122645;
+    color: #fff8ec;
+    font-size: .74rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: start;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(-.15rem);
+    pointer-events: none;
+    transition: opacity .14s ease, transform .14s ease;
+}
+.page-trail-link[data-tooltip]:hover::after,
+.page-trail-link[data-tooltip]:focus-visible::after,
+.page-trail-ancestor[data-tooltip]:hover::after {
+    opacity: 1;
+    transform: translateY(0);
+}
 .page-trail-link:hover, .page-trail-back:hover, .page-trail-compact summary:hover {
     background: var(--coral-tint);
     border-color: var(--coral-hover-edge);
@@ -359,7 +388,7 @@ h1,h2,h3,.h2,.h3 { letter-spacing: -.04em; }
 .task-assign-menu { margin-top: .6rem; color: #fff; }
 .task-assign-menu summary { cursor: pointer; }
 .quick-add-card { margin-top: .7rem; }
-.quick-add-trigger { width: 100%; padding: .55rem .7rem; border: 0; border-radius: .6rem; background: transparent; color: inherit; text-align: start; }
+.quick-add-trigger { display: flex; align-items: center; gap: .4rem; width: 100%; padding: .55rem .7rem; border: 0; border-radius: .6rem; background: transparent; color: inherit; text-align: start; text-decoration: none; }
 .quick-add-trigger:hover { background: #ffffff19; }
 .quick-add-form { padding: .6rem; border-radius: .65rem; background: #fff; }
 .quick-add-form[hidden] { display: none; }

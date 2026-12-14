@@ -164,7 +164,14 @@
             <div class="modal-body app-create-options">
                 <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="team"><i class="bi bi-people" aria-hidden="true"></i><strong>Team</strong><small>Choose a workspace</small></a>
                 <a asp-controller="Note" asp-action="Index"><i class="bi bi-journal-text" aria-hidden="true"></i><strong>My Notes</strong><small>Open personal notes</small></a>
-                <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="task" asp-route-workspaceId="@workspaceId" asp-route-projectId="@currentProjectId" asp-route-boardId="@ViewData["ShellBoardId"]"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Task</strong><small>Choose a board and column</small></a>
+                @if (currentProjectId is Guid createTaskProjectId)
+                {
+                    <a asp-controller="Task" asp-action="Create" asp-route-projectId="@createTaskProjectId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Task</strong><small>Create in this project</small></a>
+                }
+                else
+                {
+                    <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="task" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Task</strong><small>Choose a project</small></a>
+                }
                 <a href="@boardUrl"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Board</strong><small>Create a project board</small></a>
                 <a asp-controller="Dashboard" asp-action="Index" asp-route-setup="project" asp-route-workspaceId="@workspaceId"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Project</strong><small>Choose a team</small></a>
                 <a asp-controller="Workspace" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i><strong>Workspace</strong></a>

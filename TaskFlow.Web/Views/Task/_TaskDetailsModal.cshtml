@@ -385,7 +385,18 @@
                     <input type="hidden" name="TaskId" value="@Model.Id" />
                     @foreach (var member in assignments.Members)
                     {
-                        <label class="task-tool-option"><input type="checkbox" name="SelectedUserIds" value="@member.UserId" checked="@member.IsAssigned" /> @member.DisplayName</label>
+                        var showEmail = !string.IsNullOrWhiteSpace(member.Email) &&
+                            !string.Equals(member.Email, member.DisplayName, StringComparison.OrdinalIgnoreCase);
+                        <label class="task-tool-option">
+                            <input type="checkbox" name="SelectedUserIds" value="@member.UserId" checked="@member.IsAssigned" />
+                            <span class="d-flex flex-column">
+                                <span>@member.DisplayName</span>
+                                @if (showEmail)
+                                {
+                                    <small class="text-muted">@member.Email</small>
+                                }
+                            </span>
+                        </label>
                     }
                     <button class="btn btn-primary btn-sm mt-2" type="submit">Save members</button>
                 </form>

@@ -58,20 +58,36 @@ public class TaskAssignmentService : ITaskAssignmentService
             .Select(a => a.UserId)
             .ToHashSet();
 
-        var members = await _context.ProjectMembers
+        var memberRows = await _context.ProjectMembers
             .Where(m =>
                 m.ProjectId == project.Id &&
                 m.IsActive &&
                 m.Role != ProjectRole.Viewer)
+            .Select(m => new
+            {
+                m.UserId,
+                m.User.FirstName,
+                m.User.LastName,
+                m.User.UserName,
+                m.User.Email
+            })
+            .ToListAsync();
+
+        var members = memberRows
             .Select(m => new TaskAssignmentMember
             {
                 UserId = m.UserId,
-                DisplayName = m.User.UserName ?? m.User.Email ?? m.UserId,
-                Email = m.User.Email,
+                DisplayName = NotificationRecipients.FormatDisplayName(
+                    m.UserId,
+                    m.FirstName,
+                    m.LastName,
+                    m.UserName,
+                    m.Email),
+                Email = m.Email,
                 IsAssigned = assignedUserIds.Contains(m.UserId)
             })
             .OrderBy(m => m.DisplayName)
-            .ToListAsync();
+            .ToList();
 
         return new TaskAssignmentDetails
         {
@@ -130,6 +146,8 @@ public class TaskAssignmentService : ITaskAssignmentService
             .Select(member => new
             {
                 member.UserId,
+                member.User.FirstName,
+                member.User.LastName,
                 member.User.UserName,
                 member.User.Email
             })
@@ -139,7 +157,12 @@ public class TaskAssignmentService : ITaskAssignmentService
             .Select(member => new TaskAssignmentMember
             {
                 UserId = member.UserId,
-                DisplayName = member.UserName ?? member.Email ?? member.UserId,
+                DisplayName = NotificationRecipients.FormatDisplayName(
+                    member.UserId,
+                    member.FirstName,
+                    member.LastName,
+                    member.UserName,
+                    member.Email),
                 Email = member.Email,
                 IsAssigned = false
             })

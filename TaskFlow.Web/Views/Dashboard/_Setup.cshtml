@@ -50,7 +50,9 @@
             workspaces.Any(w => w.Id == item.WorkspaceId && WorkspaceManagementRules.CanEdit(w.Role));
         return mode == "board" && canManage
             ? Url.Action("Create", "Board", new { projectId = item.Id, item.TeamId })
-            : Choose(item.WorkspaceId, projectId: item.Id);
+            : mode == "task"
+                ? Url.Action("Create", "Task", new { projectId = item.Id })
+                : Choose(item.WorkspaceId, projectId: item.Id);
     }
     string? Choose(Guid? workspaceId, Guid? projectId = null, Guid? boardId = null)
         => Url.Action("Index", "Dashboard", new { setup = mode, workspaceId, projectId, boardId });
@@ -59,7 +61,7 @@
 <header class="app-page-heading">
     <div>
         <h1>Create a @mode</h1>
-        <p>@(mode == "team" ? "Choose a workspace you own or manage." : mode == "project" ? "Choose a workspace and team." : mode == "board" ? "Choose the project for this board." : "Choose the board and column for this task.")</p>
+        <p>@(mode == "team" ? "Choose a workspace you own or manage." : mode == "project" ? "Choose a workspace and team." : mode == "board" ? "Choose the project for this board." : "Choose a project to start the task.")</p>
     </div>
 </header>
 <div class="setup-picker card">

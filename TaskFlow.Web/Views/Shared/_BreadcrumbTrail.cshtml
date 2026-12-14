@@ -22,6 +22,22 @@
         </span>
     }
 
+    // Explains what an ancestor crumb is (workspace, team, project, board)
+    // and whether hovering it leads to that page.
+    string? TooltipFor(TaskFlow.Web.ViewComponents.BreadcrumbItem crumb)
+    {
+        if (string.IsNullOrEmpty(crumb.Kind))
+        {
+            return null;
+        }
+
+        var page = crumb.Kind.ToLowerInvariant();
+
+        return crumb.Url is null
+            ? $"{crumb.Kind} · you do not have access"
+            : $"{crumb.Kind} · open {page} page";
+    }
+
     void RenderTrail(bool includeCurrent = true)
     {
         <ol class="page-trail-list" role="list">
@@ -43,7 +59,8 @@
                     }
                     else if (crumb.Url is not null)
                     {
-                        <a class="page-trail-link" href="@crumb.Url">
+                        var tooltip = TooltipFor(crumb);
+                        <a class="page-trail-link" href="@crumb.Url" data-tooltip="@tooltip">
                             @if (index == 0)
                             {
                                 <i class="bi @(showParent ? "bi-layers" : "bi-arrow-left")" aria-hidden="true"></i>
@@ -53,7 +70,8 @@
                     }
                     else
                     {
-                        <span class="page-trail-ancestor">@crumb.Text</span>
+                        var tooltip = TooltipFor(crumb);
+                        <span class="page-trail-ancestor" data-tooltip="@tooltip">@crumb.Text</span>
                     }
                 </li>
             }

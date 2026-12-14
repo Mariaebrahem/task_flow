@@ -170,21 +170,39 @@ public sealed class WorkspaceService : IWorkspaceService
             .OrderByDescending(member => member.IsActive)
             .ThenBy(member => member.Role)
             .ThenBy(member => member.User.UserName)
+            .Select(member => new
+            {
+                member.Id,
+                member.UserId,
+                member.User.FirstName,
+                member.User.LastName,
+                member.User.UserName,
+                member.User.Email,
+                member.Role,
+                member.IsActive,
+                member.JoinedAt
+            })
+            .ToListAsync();
+
+        var items = members
             .Select(member => new WorkspaceMemberItem
             {
                 Id = member.Id,
                 UserId = member.UserId,
-                DisplayName = member.User.UserName
-                    ?? member.User.Email
-                    ?? member.UserId,
-                Email = member.User.Email ?? string.Empty,
+                DisplayName = NotificationRecipients.FormatDisplayName(
+                    member.UserId,
+                    member.FirstName,
+                    member.LastName,
+                    member.UserName,
+                    member.Email),
+                Email = member.Email ?? string.Empty,
                 Role = member.Role,
                 IsActive = member.IsActive,
                 JoinedAt = member.JoinedAt
             })
-            .ToListAsync();
+            .ToList();
 
-        foreach (var member in members)
+        foreach (var member in items)
         {
             member.IsCurrentUser = member.UserId == userId;
 
@@ -194,7 +212,7 @@ public sealed class WorkspaceService : IWorkspaceService
                 WorkspaceMemberRules.CanAssign(actorRole.Value, member.Role);
         }
 
-        return members;
+        return items;
     }
 
     public async Task<bool> CanManageWorkspaceMembersAsync(
