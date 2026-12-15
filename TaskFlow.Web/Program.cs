@@ -147,12 +147,12 @@ namespace TaskFlow.Web
             if (!app.Environment.IsDevelopment())
             {
                 app.UseHsts();
+                app.UseHttpsRedirection();
             }
 
             // Friendly pages for 404 and 403 responses that have no body.
             app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
 
-            app.UseHttpsRedirection();
             app.UseRouting();
 
             app.UseAuthentication();

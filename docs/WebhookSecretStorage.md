@@ -2,6 +2,19 @@
 
 `WebhookSubscription.ProtectedSecret` contains an ASP.NET Core Data Protection payload, not a plaintext webhook secret. The protection purpose is `TaskFlow.WebhookSubscription.Secret.v1`; changing the purpose intentionally invalidates existing payloads.
 
+## Current implementation
+
+| Item | Value |
+| :--- | :--- |
+| Entity / column | `TaskFlow.Data.Entities.WebhookSubscription.ProtectedSecret` (`nvarchar(max)`, required) |
+| Protector | `TaskFlow.Services.Security.DataProtectionWebhookSecretProtector` |
+| Interface | `IWebhookSecretProtector` (`Protect`, `TryUnprotect`) |
+| DI lifetime | Singleton (`Program.cs`) |
+| Data Protection application name | `TaskFlow` |
+| Migration | `20261103103038_ProtectWebhookSecrets` |
+
+The repository currently defines the subscription/delivery entities and the protector, but no public webhook CRUD controller. Secret handling therefore belongs to whatever service or administrative flow creates a subscription.
+
 ## Data flow
 
 1. A webhook secret is accepted by an application/service boundary.
@@ -10,11 +23,13 @@
 4. A signing or verification operation calls `TryUnprotect` only when the plaintext secret is required.
 5. Entities and ordinary queries never expose a plaintext secret.
 
-Invalid ciphertext fails closed through `TryUnprotect`; plaintext fallback is intentionally not supported.
+Invalid ciphertext fails closed through `TryUnprotect`; plaintext fallback is intentionally not supported. `Protect` rejects null or whitespace secrets.
 
 ## Production key storage
 
 Data Protection keys must survive application restarts and must be shared by all instances that need to decrypt webhook secrets. Configure `DataProtection:KeyRingPath` to a persistent, access-controlled location outside the application content directory, or replace the file-system key store with a managed key store.
+
+Startup enforces this: outside the Development environment, `Program.cs` throws `InvalidOperationException("DataProtection:KeyRingPath must be configured outside Development.")` when the setting is missing. When the path is present, the key ring is persisted with `PersistKeysToFileSystem`.
 
 For Azure production deployments, the recommended arrangement is:
 
@@ -27,7 +42,7 @@ This repository does not claim Azure Key Vault or production key persistence is 
 
 ## Existing plaintext values
 
-The schema migration renames `Secret` to `ProtectedSecret` and widens the column. It does not transform existing values. Existing values must be treated as potentially plaintext and must never be passed to `TryUnprotect` as though they were protected.
+The schema migration renames `Secret` to `ProtectedSecret` and widens the column from `nvarchar(512)` to `nvarchar(max)`. It does not transform existing values. Existing values must be treated as potentially plaintext and must never be passed to `TryUnprotect` as though they were protected.
 
 Before enabling the new code against a database containing existing secrets:
 
@@ -41,3 +56,10 @@ Before enabling the new code against a database containing existing secrets:
 8. Resume webhook processing only after the backfill is complete.
 
 If the legacy value cannot be verified as plaintext, quarantine it for manual recovery; do not silently attempt multiple formats.
+
+## Operational notes
+
+- Rotating the Data Protection key ring does not automatically re-encrypt stored secrets; keep old keys available until every payload has been re-protected.
+- Losing the key ring permanently loses the ability to decrypt stored webhook secrets.
+- `WebhookDelivery` rows record `EventType`, attempt time, response status/body, success flag and error text; they never contain the secret.
+- Do not log `ProtectedSecret`, unprotected values, or the purpose string alongside ciphertext in production logs.
